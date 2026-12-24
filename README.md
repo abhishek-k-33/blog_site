@@ -103,4 +103,4 @@ Visit **[http://localhost:5000](http://localhost:5000)** in your browser.
 ---
 
 ## 📄 License
-ISC
+[MIT](LICENSE)
