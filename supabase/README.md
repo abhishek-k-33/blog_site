@@ -48,14 +48,14 @@ You need Node 22 and podman or docker.
 
 It starts a small Postgres 17 without any network, runs everything, prints PASS or FAIL and removes the container. It never connects to Supabase. The first run downloads the Postgres image.
 
-`npm test` is separate and tests the old site.
+`pnpm test` and `pnpm test:e2e` are separate and test the website.
 
 ## Later: put it on the live project
 
 Only the owner does this, and only when we get there.
 
 1. **Make a backup** (Dashboard, Database, Backups, or an export) and try the steps on a separate test project first.
-2. In a terminal in this folder's parent: `npx supabase login`, then look at what would happen: `npx supabase db push --remote=<project-ref> --dry-run`. It should list exactly the four files. Run it again without `--dry-run` to apply them.
+2. In a terminal in this folder's parent: `npx supabase login`, then look at what would happen: `npx supabase db push --remote=<project-ref> --dry-run`. It should list exactly the files in `migrations/`. Run it again without `--dry-run` to apply them.
 3. Dashboard, Data API settings, **Exposed schemas**: add `blog`. Do **not** add `blog_private`.
 4. Turn on two-step login for the owner account in the new site.
 5. Make the owner account the admin. In Dashboard, Authentication, Users, copy your user id. Then in the SQL editor:
@@ -78,7 +78,7 @@ After that `blog` and `blog_private` can stay where they are. Dropping them dele
 
 `copy-old-data.sql` stops with an error unless you confirm it first; the top of the file says how. It only reads the old tables, and either copies everything or nothing. It keeps post ids, so old links work.
 
-- An owner is linked only when the old post has the id of an existing account. The other posts are listed at the end; the admin can link them later.
+- An owner is linked only when the old post has the id of an existing account. The other posts are listed at the end; the admin can link them later. If a linked account is deleted, the old post stays, without an owner.
 - Emails and phone numbers are not copied. The old site sometimes hid the author's email inside a post; that is removed from the copy.
 - Not copied: claps on responses, view details (only the total), profile cover, location and links, and profile pictures stored as raw data.
 - The old site could also keep follows, bookmarks, responses and profiles inside `__SYSTEM_` rows of `posts`. Those rows are skipped. Before launch, check whether they hold anything the real tables do not.

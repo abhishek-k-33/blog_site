@@ -1,6 +1,6 @@
 # miniblogs v2: plan
 
-Status: design approved 2026-12-25. M0 code merged (PR #3). M2 in progress.
+Status: M0 to M2 done. M3 is in review. Testing happens on localhost until launch.
 
 ## Goal
 
@@ -86,10 +86,10 @@ Posts copied without a known owner have an empty owner. They show normally, nobo
 
 | # | What | Done when |
 |---|---|---|
-| M0 | Emergency fix on the old site | Done 2026-12-25: fix live, key replaced, old key deleted. Still to do: look through the Supabase logs |
+| M0 | Emergency fix on the old site | Done 2026-12-25: fix live, key replaced, old key deleted, owner saw nothing strange |
 | M1 | Design | Main screens drawn; look approved |
-| M2 | Database: tables, rules, tests | Tests prove one user can't change another's data or read their drafts, and only the owner passes admin checks |
-| M3 | New app, automatic checks, login | Sign up, log in (email and Google), reset password and log out work on a preview link |
+| M2 | Database: tables, rules, tests | Done: merged, tests pass. Not yet on a real Supabase project |
+| M3 | New app, automatic checks, login | Sign up, log in, reset password and log out work on localhost (done). Google and real emails are tested just before launch |
 | M4 | Reading: home, posts, tags, search, profiles, link previews | A signed-out visitor can use it all on phone and desktop |
 | M5 | Writing: one editor, drafts, autosave, images | Draft to published to edited to deleted, without losing text |
 | M6 | Claps, comments, follows, bookmarks, reports | Each works with two test users; two actions at once lose nothing |
@@ -106,6 +106,6 @@ Order: M2 and M3 first. M4 to M7 follow. M8 needs M6. Every pull request is revi
 | The old key was used by someone before it was deleted | Check the logs, review the data before copying |
 | Old posts have no owner ID | Copy them without an owner; link them in admin; never guess by name |
 | Data is lost in the move | Backup, rehearsal, old tables kept |
-| Google login breaks on the new site | Tested on the preview link in M3 |
+| Google login breaks on the new site | Tested on the live project just before launch, after a backup |
 | The old site's remaining bugs (fake claps, private profiles) | Fixed by v2, not patched twice |
 | The project grows too big | New ideas wait until after launch |

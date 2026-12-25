@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* Dark when the visitor chose it (data-theme), or when the system is dark and
+   they did not choose light. The server writes data-theme, so there is no flash
+   and no inline script (lib/theme.ts). */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-theme="light"], [data-theme="light"] *)) {
+      @slot;
+    }
+  }
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+}
+
+@import "./styles/tokens.css";
+@import "./styles/shapes.css";
+@import "./styles/parts.css" layer(components);
+@import "./styles/pages.css" layer(components);
+
+@layer base {
+  html {
+    background: var(--desk);
+    color: var(--text);
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    font: 400 var(--t2) / 1.55 var(--font-body);
+  }
+  main {
+    flex: 1;
+  }
+  h1,
+  h2,
+  h3 {
+    font: 700 var(--t5) / 1.12 var(--font-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}

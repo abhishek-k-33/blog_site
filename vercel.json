@@ -1,10 +1,4 @@
 {
-  "functions": {
-    "api/index.js": {
-      "includeFiles": "views/**"
-    }
-  },
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/api" }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs"
 }

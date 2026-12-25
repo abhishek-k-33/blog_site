@@ -1,0 +1,88 @@
+/* Design tokens: design/DESIGN.md, parts 2 to 4. Everything else uses these. */
+
+:root {
+  /* the accent: Mero's eyes, the same in both themes */
+  --amber: #f2c15a;
+  --on-amber: #1e1813;
+
+  --desk: #dde6ef;
+  --paper: #fcfdfe;
+  --text: #1e1813;
+  --muted: #514d4b;
+  --line: #1e1813;
+  --rule: #c3cfdc;
+  --shade: #b9c7d6;
+  --error: #a3271e;
+  --focus: #1e1813;
+  color-scheme: light;
+
+  --t1: 0.875rem;
+  --t2: 1rem;
+  --t3: 1.1875rem;
+  --t4: 1.5rem;
+  --t5: 2rem;
+  --t6: 2.75rem;
+  --t7: 4rem;
+
+  /* the only shadow used so far: flat, no blur, follows the fold */
+  --rest: drop-shadow(3px 5px 0 var(--shade));
+
+  @variant dark {
+    --desk: #151e38;
+    --paper: #212d51;
+    --text: #eef2fa;
+    --muted: #b4c1e0;
+    --line: #b4c1e0;
+    --rule: #3a497a;
+    --shade: #0c1326;
+    --error: #ff9e8c;
+    --focus: #f2c15a;
+    color-scheme: dark;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --t3: 1.125rem;
+    --t4: 1.3125rem;
+    --t5: 1.625rem;
+    --t6: 1.875rem;
+    --t7: 2.25rem;
+  }
+}
+@media (max-width: 359px) {
+  :root {
+    --t6: 1.625rem;
+    --t7: 1.875rem;
+  }
+}
+
+/* The same tokens as Tailwind classes: text-t3, bg-desk, font-display, max-phone:... */
+@theme inline {
+  --color-*: initial;
+  --color-desk: var(--desk);
+  --color-paper: var(--paper);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-error: var(--error);
+  --color-amber: var(--amber);
+
+  --font-display: var(--ff-display), "Trebuchet MS", sans-serif;
+  --font-body: var(--ff-body), system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-t1: var(--t1);
+  --text-t2: var(--t2);
+  --text-t3: var(--t3);
+  --text-t4: var(--t4);
+  --text-t5: var(--t5);
+  --text-t6: var(--t6);
+  --text-t7: var(--t7);
+}
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-phone: 601px;
+  --breakpoint-tablet: 901px;
+  --breakpoint-desk: 1220px;
+}
