@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 test("the site still opens, and says that sign-in is off", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Write one line. Or a whole page." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Did not load" })).toBeVisible();
   for (const address of ["/login", "/signup", "/forgot"]) {
     expect((await page.goto(address))?.status()).toBe(200);
     await expect(page.getByRole("main").getByRole("alert")).toHaveText("Sign-in is switched off right now.");

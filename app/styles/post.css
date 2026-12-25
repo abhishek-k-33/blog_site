@@ -1,0 +1,378 @@
+/* One post, its comments and what to read next: design/DESIGN.md, part 7. */
+
+.reading {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 760px) 1fr;
+  gap: 40px;
+  margin-top: 32px;
+}
+
+/* Who wrote it */
+.by {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding-top: 16px;
+}
+.by .avatar {
+  width: 56px;
+  height: 56px;
+  font-size: var(--t4);
+}
+.by-name {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: var(--t3);
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+a.by-name:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.by-when {
+  font-size: var(--t1);
+  color: var(--muted);
+}
+
+/* Claps, comments, share */
+.acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+.act {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font: 600 var(--t2) / 1 var(--font-body);
+  white-space: nowrap;
+}
+.act .icon {
+  width: 24px;
+  height: 24px;
+}
+button.act:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.share-failed {
+  display: block;
+  max-width: 100%;
+  font-size: var(--t1);
+}
+
+/* The sheet */
+.notice {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 124px;
+  margin-bottom: 24px;
+  padding: 24px 72px 28px;
+}
+.article {
+  padding: 64px 72px 72px;
+  overflow-wrap: anywhere;
+}
+.article h1 {
+  margin-bottom: 32px;
+  font-size: var(--t7);
+  line-height: 1.02;
+  hyphens: auto;
+  hyphenate-limit-chars: 14 5 5;
+}
+.article h1.long-title {
+  font-size: var(--t6);
+  line-height: 1.1;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-block: -10px 14px;
+}
+.tags a {
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+.cover {
+  width: 100%;
+  margin-bottom: 32px;
+}
+
+/* One line on a sheet of its own */
+.one {
+  display: flex;
+  flex-direction: column;
+  min-height: 460px;
+}
+.article.one h1:not(.one-words) {
+  margin-bottom: 48px;
+  font: 600 var(--t3) / 1.4 var(--font-body);
+  letter-spacing: 0;
+}
+.article .one-words {
+  margin-bottom: 32px;
+  font: 700 var(--t5) / 1.15 var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.article .one-big {
+  font-size: var(--t7);
+  line-height: 1.08;
+  hyphens: auto;
+  hyphenate-limit-chars: 14 5 5;
+}
+.one-words > * + * {
+  margin-top: 0.4em;
+}
+.one .tags {
+  margin-block: auto -18px;
+}
+
+/* The author's writing. Only tags from lib/posts/html.ts can be in here. */
+.prose {
+  font-size: var(--t3);
+  line-height: 1.65;
+}
+.prose > * + *,
+.prose :is(div, li, blockquote, td) > * + :is(p, div, ul, ol, pre) {
+  margin-top: 1.1em;
+}
+.prose li > :is(ul, ol) {
+  margin-top: 0;
+}
+.prose :is(h2, h3, h4, h5, h6) {
+  margin: 48px 0 12px;
+  font-size: var(--t4);
+  line-height: 1.2;
+}
+.prose :is(h3, h4, h5, h6) {
+  margin-top: 32px;
+  font-size: var(--t3);
+}
+.prose > :is(h2, h3, h4, h5, h6):first-child {
+  margin-top: 0;
+}
+.prose :is(h2, h3, h4, h5, h6) + * {
+  margin-top: 0;
+}
+.prose :is(a),
+.one-words a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--amber);
+  text-decoration-thickness: 4px;
+  text-underline-offset: 5px;
+  text-decoration-skip-ink: none;
+}
+.one-words a {
+  font-weight: inherit;
+}
+.prose :is(b, strong) {
+  font-weight: 600;
+}
+.prose ul {
+  padding-left: 1.2em;
+  list-style: "\2013\00a0\00a0";
+}
+.prose ol {
+  padding-left: 1.6em;
+  list-style: decimal;
+}
+.prose blockquote {
+  padding-left: 24px;
+  border-left: 3px solid var(--rule);
+}
+.prose .pull {
+  margin-block: 48px;
+  padding: 0 0 16px;
+  border: 0;
+  background: var(--i-marker) 0 100% / 180px 9px no-repeat;
+  font: 700 var(--t5) / 1.2 var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.prose :is(code, pre) {
+  background: var(--desk);
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 0.875em;
+}
+.prose code {
+  padding: 0.1em 0.35em;
+}
+.prose pre {
+  padding: 16px 20px;
+  white-space: pre-wrap;
+}
+.prose pre code {
+  padding: 0;
+  font-size: inherit;
+}
+.prose mark {
+  background: var(--amber);
+  color: var(--on-amber);
+}
+.prose small {
+  font-size: var(--t1);
+}
+.prose hr {
+  height: 8px;
+  margin-block: 40px;
+  border: 0;
+  background: var(--i-line) 0 0 / 600px 8px repeat-x;
+}
+.prose img {
+  max-width: 100%;
+  height: auto;
+}
+.prose figcaption {
+  margin-top: 8px;
+  font-size: var(--t1);
+  color: var(--muted);
+}
+.table-box {
+  overflow-x: auto;
+}
+.prose table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t2);
+}
+.prose :is(th, td) {
+  min-width: 6em;
+  padding: 8px 16px 8px 0;
+  border-bottom: 2px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  font-weight: 600;
+}
+
+/* Comments: text on the desk, so the post stays the main thing */
+.talk {
+  grid-column: 2;
+  min-width: 0;
+  margin-top: 16px;
+}
+.talk h2,
+.next h2 {
+  margin-bottom: 24px;
+}
+.thread {
+  padding: 24px 0;
+  border-bottom: 2px solid var(--comment-rule);
+}
+.thread:first-child {
+  padding-top: 0;
+}
+.thread:last-child {
+  border: 0;
+}
+.said {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 16px;
+}
+.said-quote {
+  margin-block: 4px;
+  padding-left: 12px;
+  border-left: 3px solid var(--comment-rule);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.replies {
+  display: grid;
+  gap: 24px;
+  margin: 24px 0 0 60px;
+}
+
+.next {
+  margin: 48px 0 24px;
+}
+.next .note {
+  min-height: 200px;
+}
+.next .big {
+  font-size: var(--t4);
+}
+.next .note:has(.peek) .big {
+  margin-bottom: 8px;
+}
+.next .peek {
+  font-size: var(--t2);
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 1219px) {
+  .reading {
+    grid-template-columns: minmax(0, 760px);
+    justify-content: center;
+    gap: 24px;
+  }
+  .talk {
+    grid-column: 1;
+  }
+  .by {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 16px;
+    padding: 0;
+  }
+  .by .avatar {
+    grid-row: 1 / 3;
+  }
+  .by-name {
+    justify-self: start;
+    align-items: end;
+    min-height: 44px;
+    padding-bottom: 2px;
+  }
+  .by-when {
+    align-self: start;
+  }
+  .acts {
+    flex-flow: row wrap;
+    justify-content: space-between;
+    padding: 0;
+  }
+}
+@media (max-width: 900px) {
+  .next .note:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 600px) {
+  .notice {
+    padding: 22px 40px 26px 24px;
+  }
+  .article {
+    padding: 32px 24px 56px;
+  }
+  .one {
+    min-height: 380px;
+  }
+  .act {
+    gap: 6px;
+  }
+  .prose .pull {
+    margin-block: 32px;
+  }
+  .replies {
+    margin-left: 28px;
+  }
+}

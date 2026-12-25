@@ -1,5 +1,6 @@
 import "server-only";
 import { createServerClient, type SetAllCookies } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import type { SupabaseConfig } from "../config";
 import { supabaseConfig } from "../config";
@@ -69,3 +70,17 @@ export async function supabaseForRequest({ keepProof = false }: Options = {}) {
   });
 }
 export type Client = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
+
+/**
+ * A visitor who is never signed in: no cookies go in or out. For things everybody gets to
+ * see the same way, such as the pictures in link previews.
+ */
+export function anonymousClient() {
+  const config = supabaseConfig();
+  if (!config) return null;
+  return createClient(config.url, config.publicKey, {
+    db: { schema: "blog" },
+    global: { fetch: fetchOnce },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}

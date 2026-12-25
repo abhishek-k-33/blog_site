@@ -13,6 +13,11 @@ const EMAIL_LINKS = ["signup", "email", "recovery", "magiclink", "invite", "emai
  *  - ?token_hash=...  if the email templates are ever changed to use it
  */
 export async function GET(request: NextRequest) {
+  // Only a visit may sign somebody in. Without this, a picture in a post could point here
+  // with a stranger's login link and quietly switch every reader to the stranger's account.
+  const destination = request.headers.get("sec-fetch-dest");
+  if (destination && destination !== "document") return new Response("Not allowed", { status: 403 });
+
   const query = request.nextUrl.searchParams;
   const supabase = await supabaseForRequest();
   if (!supabase) redirect("/login");

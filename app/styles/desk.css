@@ -1,0 +1,208 @@
+/* Lists of posts and the top of a profile: design/DESIGN.md, parts 6 and 7. */
+
+/* The desk: 6 columns. A page takes 4, a note takes 2. A row that does not fill shows the desk. */
+.desk {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 32px;
+}
+.note,
+.page {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.note {
+  grid-column: span 2;
+  min-height: 290px;
+  padding: 28px 30px 24px;
+}
+.note h3 {
+  font-size: var(--t3);
+}
+.note .big {
+  margin: 16px 0 24px;
+  font: 700 var(--t5) / 1.12 var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  /* Only words that would not fit on a line anyway. */
+  hyphens: auto;
+  hyphenate-limit-chars: 14 5 5;
+}
+.note h3.big {
+  margin-top: 0;
+}
+.note .big-t6 {
+  font-size: var(--t6);
+  line-height: 1.05;
+}
+.note .big-t7 {
+  font-size: var(--t7);
+  line-height: 1;
+}
+/* A title can have 2000 characters on old posts. */
+.note h3,
+.page h3 {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.pile {
+  position: relative;
+  isolation: isolate;
+  grid-column: span 4;
+}
+.pile::before {
+  content: "";
+  position: absolute;
+  inset: 6px -7px -9px 5px;
+  z-index: -1;
+  border: 0 solid transparent;
+  border-image: var(--i-under) 50 fill / 50px;
+  rotate: 0.5deg;
+}
+.page {
+  height: 100%;
+  padding: 40px 44px 28px;
+}
+.page h3 {
+  margin-bottom: 16px;
+  font-size: var(--t6);
+}
+.peek {
+  display: -webkit-box;
+  max-width: 600px;
+  margin-bottom: 24px;
+  overflow: hidden;
+  font-size: var(--t3);
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: auto;
+  padding-right: 36px;
+  font-size: var(--t1);
+  color: var(--muted);
+}
+.foot b,
+.foot .first {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 48px 0 24px;
+}
+
+/* Paper that says something about the page itself */
+.sheet-state {
+  max-width: 480px;
+  padding: 28px 30px 24px;
+}
+.bar {
+  display: block;
+  height: 14px;
+  margin-bottom: 12px;
+  background: var(--rule);
+}
+
+/* The top of a profile */
+.who {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  grid-template-areas: "face name do" "face bio do";
+  align-content: center;
+  column-gap: 32px;
+  margin-top: 48px;
+}
+.who .avatar {
+  grid-area: face;
+  width: 112px;
+  height: 112px;
+  border-image-width: 18px;
+  font-size: var(--t6);
+}
+.who-name {
+  grid-area: name;
+  align-self: end;
+}
+.who-name:nth-last-child(1),
+.who-name:not(:has(+ .who-bio)) {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.who h1 {
+  font-size: var(--t6);
+  overflow-wrap: anywhere;
+}
+.who-bio {
+  grid-area: bio;
+  max-width: 34em;
+  margin-top: 4px;
+  font-size: var(--t3);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.who-do {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: do;
+  align-self: center;
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .note {
+    grid-column: span 3;
+  }
+  .pile {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 600px) {
+  .desk {
+    gap: 24px;
+  }
+  .note {
+    grid-column: 1 / -1;
+    min-height: 200px;
+    padding: 24px 24px 20px;
+  }
+  .page {
+    padding: 28px 24px 22px;
+  }
+  .peek {
+    -webkit-line-clamp: 4;
+  }
+  .who {
+    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-areas: "face name" "bio bio" "do do";
+    column-gap: 16px;
+    margin-top: 24px;
+  }
+  .who .avatar {
+    width: 72px;
+    height: 72px;
+    font-size: var(--t5);
+  }
+  .who .who-name {
+    grid-row: auto;
+    align-self: center;
+  }
+  .who-bio,
+  .who-do {
+    margin-top: 12px;
+  }
+}

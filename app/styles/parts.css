@@ -16,12 +16,32 @@
   stroke-linejoin: round;
 }
 
+.icon-clap {
+  stroke-width: 1.9;
+}
+
 /* Paper. Needs at least 100px of height for its fold. */
 .sheet {
   position: relative;
   border: 0 solid transparent;
   border-image: var(--i-sheet) 50 fill / 50px;
   filter: var(--rest);
+}
+a.sheet:hover {
+  border-image-source: var(--i-sheet-lift);
+  filter: var(--lift);
+}
+@media (prefers-reduced-motion: no-preference) {
+  a.sheet {
+    transition: translate 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  a.sheet:hover {
+    translate: -1px -3px;
+  }
+  a.sheet:active {
+    translate: 0 2px;
+    transition-duration: 0.08s;
+  }
 }
 .sheet-b {
   border-image-source: var(--i-sheet-b);
@@ -71,6 +91,21 @@
   width: 26px;
   height: 6px;
   background: radial-gradient(circle at 3px 3px, currentColor 2.6px, transparent 3px) 0 0 / 10px 6px;
+}
+/* In a link: only when the next page takes a moment. */
+.dots-late {
+  display: inline-block;
+  flex: none;
+  align-self: center;
+  animation: appear 0s 0.25s both;
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+.tabs .dots-late {
+  margin-left: 6px;
 }
 .icon-btn {
   display: inline-grid;
@@ -139,8 +174,9 @@
 /* Tabs and tags: plain words, the current one is bold with a drawn underline */
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 24px;
+  gap: 0 24px;
 }
 .tabs a {
   display: flex;
@@ -157,6 +193,8 @@
   text-underline-offset: 7px;
 }
 .tabs a[aria-current] {
+  /* On phones the row starts at the current one (browsers that know this property). */
+  scroll-initial-target: nearest;
   font-weight: 600;
   text-decoration: none;
   background: var(--i-marker) 0 calc(100% - 2px) / 100% 9px no-repeat;
@@ -209,6 +247,12 @@
 .search .input {
   padding-left: 46px;
 }
+/* On the search page itself, for screens where the header has no room for the field */
+.search-page {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
 /* The theme button holds both icons and names; CSS shows the one that fits. */
 .when-dark {
   display: none;
@@ -234,7 +278,7 @@
   }
 }
 @media (max-width: 900px) {
-  .search {
+  .search:not(.search-page) {
     display: none;
   }
 }
@@ -262,9 +306,11 @@
     height: 40px;
   }
   .tabs {
+    flex-wrap: nowrap;
     margin-inline: -16px;
     padding-inline: 16px;
     overflow-x: auto;
+    scroll-padding-inline: 16px;
     scrollbar-width: none;
   }
 }

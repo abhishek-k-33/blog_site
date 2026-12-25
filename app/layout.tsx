@@ -1,13 +1,22 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { siteOrigin } from "@/lib/site-origin";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: { default: "miniblogs", template: "%s - miniblogs" },
-  description: "Write one line, or a whole page. Anyone can read it.",
-};
+const description = "Write one line, or a whole page. Anyone can read it.";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const origin = await siteOrigin();
+  return {
+    metadataBase: URL.canParse(origin) ? new URL(origin) : null,
+    title: { default: "miniblogs", template: "%s - miniblogs" },
+    description,
+    openGraph: { siteName: "miniblogs", title: "miniblogs", description, type: "website" },
+    twitter: { card: "summary_large_image" },
+  };
+}
 
 const theme = async () => parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 const DESK = { light: "#dde6ef", dark: "#151e38" };

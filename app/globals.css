@@ -18,6 +18,8 @@
 @import "./styles/shapes.css";
 @import "./styles/parts.css" layer(components);
 @import "./styles/pages.css" layer(components);
+@import "./styles/desk.css" layer(components);
+@import "./styles/post.css" layer(components);
 
 @layer base {
   html {

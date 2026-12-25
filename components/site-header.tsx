@@ -1,30 +1,23 @@
 import Link from "next/link";
 import { getViewer } from "@/lib/auth/viewer";
+import { initial } from "./avatar";
 import { HeaderBar } from "./header-bar";
 import { Icon } from "./icon";
+import { SearchBox } from "./search-box";
 import { ThemeSwitch } from "./theme-switch";
 
 export async function SiteHeader() {
   const viewer = await getViewer();
   return (
     <HeaderBar>
-      <form className="search" action="/search" role="search">
-        <Icon name="search" />
-        <input
-          className="input"
-          type="search"
-          name="q"
-          placeholder="Search posts"
-          aria-label="Search posts"
-        />
-      </form>
+      <SearchBox />
       <Link className="icon-btn only-small" href="/search" aria-label="Search">
         <Icon name="search" />
       </Link>
       <ThemeSwitch />
       {viewer ? (
         <Link className="avatar" href="/me" aria-label="Your page">
-          {[...(viewer.profile?.displayName ?? "?")][0].toUpperCase()}
+          {initial(viewer.profile?.displayName ?? "")}
         </Link>
       ) : (
         <Link className="btn" href="/login">
