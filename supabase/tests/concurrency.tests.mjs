@@ -1,0 +1,51 @@
+// Two real connections at the same moment.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Session, applyMigrations, createDatabase } from "./db.mjs";
+
+const DB = "concurrency";
+const user = "10000000-0000-4000-8000-000000000001";
+const post = "20000000-0000-4000-8000-000000000001";
+let a, b, watcher;
+
+before(async () => {
+    createDatabase(DB);
+    applyMigrations(DB);
+    [a, b, watcher] = [new Session(DB), new Session(DB), new Session(DB)];
+    await a.must(`insert into auth.users (id) values ('${user}')`);
+    await a.must(`insert into blog.posts (id, owner_id, title, status) values ('${post}', '${user}', 'x', 'published')`);
+});
+after(() => [a, b, watcher].forEach((s) => s?.close()));
+
+const signIn = async (s) => {
+    await s.must("begin");
+    await s.must(`select set_config('request.jwt.claims', '{"sub":"${user}","aal":"aal1"}', true)`);
+    await s.must("set local role authenticated");
+};
+const waitForLock = async () => {
+    for (let i = 0; i < 100; i++) {
+        const r = await watcher.must(`select count(*) from pg_stat_activity where datname = '${DB}' and wait_event_type = 'Lock'`);
+        if (r.rows[0][0] === "1") return;
+        await sleep(50);
+    }
+    assert.fail("the second connection never had to wait");
+};
+
+for (const [name, first, second, total] of [
+    ["add up without losing any", 20, 15, "35"],
+    ["never pass 50", 10, 50, "50"],
+]) {
+    test(`two claps at once ${name}`, async () => {
+        await signIn(a);
+        await signIn(b);
+        await a.must(`select blog.add_claps('${post}', ${first})`);
+        const waiting = b.must(`select blog.add_claps('${post}', ${second})`);
+        await waitForLock();
+        await a.must("commit");
+        assert.equal((await waiting).rows[0][0], total);
+        await b.must("commit");
+        assert.equal((await watcher.must("select count from blog.claps")).rows[0][0], total);
+        await watcher.must("delete from blog.claps");
+    });
+}

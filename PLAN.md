@@ -86,8 +86,8 @@ Posts copied without a known owner have an empty owner. They show normally, nobo
 
 | # | What | Done when |
 |---|---|---|
-| M0 | Emergency fix on the old site | Live pages have no secret key (checked); **owner still to confirm:** old key deleted, logs checked |
-| M1 | Design | Owner approves the remaining screens |
+| M0 | Emergency fix on the old site | Done 2026-12-25: fix live, key replaced, old key deleted. Still to do: look through the Supabase logs |
+| M1 | Design | Main screens drawn; look approved |
 | M2 | Database: tables, rules, tests | Tests prove one user can't change another's data or read their drafts, and only the owner passes admin checks |
 | M3 | New app, automatic checks, login | Sign up, log in (email and Google), reset password and log out work on a preview link |
 | M4 | Reading: home, posts, tags, search, profiles, link previews | A signed-out visitor can use it all on phone and desktop |
@@ -103,7 +103,7 @@ Order: M2 and M3 first. M4 to M7 follow. M8 needs M6. Every pull request is revi
 
 | Risk | Handling |
 |---|---|
-| The leaked key was used before the fix | Replace it, check the logs, review the data before copying |
+| The old key was used by someone before it was deleted | Check the logs, review the data before copying |
 | Old posts have no owner ID | Copy them without an owner; link them in admin; never guess by name |
 | Data is lost in the move | Backup, rehearsal, old tables kept |
 | Google login breaks on the new site | Tested on the preview link in M3 |

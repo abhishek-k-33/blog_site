@@ -1,0 +1,23 @@
+name: Database tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # No npm install: these tests use only Node and the Postgres container.
+      - run: npm run test:db
+        env:
+          CONTAINER_ENGINE: docker
