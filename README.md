@@ -1,4 +1,4 @@
-# 📝 miniblogs
+# miniblogs
 
 A minimalist, retro-lofi themed blogging platform built with **Node.js**, **Express**, **EJS**, and backed by a serverless **Supabase (PostgreSQL)** database.
 
@@ -6,23 +6,23 @@ Live on Vercel: [blogsite-mini25.vercel.app](https://blogsite-mini25.vercel.app)
 
 ---
 
-## ✨ Features
+## Features
 
 - **Lofi / Terminal Aesthetic**: Custom styling with `Space Mono` typography, warm light mode, and synth night dark mode with instant local persistence.
 - **PostgreSQL Database**: Powered by Supabase for resilient, serverless, and relational data storage.
 - **Row Level Security (RLS)**: PostgreSQL access policies configured for secure queries.
 - **Full CRUD Operations**:
-  - 📖 **Read**: View chronological blog posts on homepage and full reading view.
-  - ✍️ **Create**: Publish articles with automatic excerpts and sanitization.
-  - ✏️ **Update**: Edit existing articles.
-  - 🗑️ **Delete**: Remove posts with instant database synchronization.
+  - **Read**: View chronological blog posts on homepage and full reading view.
+  - **Create**: Publish articles with automatic excerpts and sanitization.
+  - **Update**: Edit existing articles.
+  - **Delete**: Remove posts with instant database synchronization.
 - **Graceful Fallback**: Automatically falls back to asynchronous local JSON storage during offline local development when Supabase credentials are not set.
 - **Zero-Flicker Theme Toggle**: Instant theme switching saved to `localStorage`.
 - **404 & Error Handling**: Custom styled error pages matching the retro aesthetic.
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 - **Backend**: [Node.js](https://nodejs.org/), [Express.js](https://expressjs.com/)
 - **Templating**: [EJS](https://ejs.co/)
@@ -32,7 +32,7 @@ Live on Vercel: [blogsite-mini25.vercel.app](https://blogsite-mini25.vercel.app)
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```
 .
@@ -60,7 +60,7 @@ Live on Vercel: [blogsite-mini25.vercel.app](https://blogsite-mini25.vercel.app)
 
 ---
 
-## 🚀 Getting Started Locally
+## Getting Started Locally
 
 ### 1. Clone the repository
 ```bash
@@ -92,7 +92,7 @@ Visit **[http://localhost:5000](http://localhost:5000)** in your browser.
 
 ---
 
-## 🌐 Deploying to Vercel
+## Deploying to Vercel
 
 1. Import your GitHub repository to [Vercel](https://vercel.com).
 2. Add the following **Environment Variables** in project settings:
@@ -102,5 +102,5 @@ Visit **[http://localhost:5000](http://localhost:5000)** in your browser.
 
 ---
 
-## 📄 License
+## License
 [MIT](LICENSE)

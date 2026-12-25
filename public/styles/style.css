@@ -2827,6 +2827,10 @@ body.dark-mode .medium-story-action-bar {
     transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.clap-svg {
+    vertical-align: -0.15em;
+}
+
 .medium-action-count {
     font-size: 0.84rem;
     font-weight: 600;
