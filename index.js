@@ -6,6 +6,7 @@ const fsSync = require("fs");
 const crypto = require("crypto");
 const cookieParser = require("cookie-parser");
 const compression = require("compression");
+const { pickPublicSupabaseKey, isUserPostAuthor } = require("./lib/security");
 let sanitizeHtml = null;
 try {
     sanitizeHtml = require("sanitize-html");
@@ -238,6 +239,9 @@ let supabase = null;
 const supabaseUrl = (process.env.SUPABASE_URL || "").trim();
 const rawKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || "";
 const supabaseKey = typeof rawKey === "string" ? rawKey.trim().replace(/[\r\n\t]/g, "") : "";
+
+// The only key that may be sent to the browser. Never use supabaseKey in a page.
+const supabasePublicKey = pickPublicSupabaseKey(process.env.SUPABASE_PUBLISHABLE_KEY, process.env.SUPABASE_ANON_KEY);
 
 if (supabaseUrl && supabaseKey) {
     try {
@@ -1486,35 +1490,6 @@ const formatPost = (post) => {
     };
 };
 
-// Helper: Check if a user is the author/owner of a post
-const isUserPostAuthor = (user, post, profile = null) => {
-    if (!user || !post) return false;
-    const userId = String(user.id || "").toLowerCase();
-    const userEmail = String(user.email || "").toLowerCase();
-    const userName = String(profile?.name || user.name || "").toLowerCase().trim();
-    const userUsername = String(profile?.username || user.username || "").toLowerCase().trim();
-
-    const postAuthorId = String(post.author_id || post.authorId || "").toLowerCase();
-    const postAuthorEmail = String(post.author_email || post.authorEmail || "").toLowerCase();
-    const postAuthor = String(post.author || "").toLowerCase().trim();
-
-    // 1. Direct Author ID match
-    if (userId && postAuthorId && userId === postAuthorId) return true;
-
-    // 2. Direct Author Email match
-    if (userEmail && postAuthorEmail && userEmail === postAuthorEmail) return true;
-
-    // 3. Name or Username match
-    if (userName && postAuthor && (postAuthor === userName || postAuthor === userUsername)) return true;
-
-    // 4. Raw embedded content match
-    const rawContent = String(post.rawContent || post.content || "");
-    if (userId && rawContent.includes(`<!-- AUTHOR_ID: ${userId} -->`)) return true;
-    if (userEmail && rawContent.includes(`<!-- AUTHOR_EMAIL: ${userEmail} -->`)) return true;
-
-    return false;
-};
-
 // Helper: Generate fallback ID for local offline development
 const generateId = () => {
     return Date.now().toString(36) + Math.random().toString(36).substring(2, 7);
@@ -2053,7 +2028,7 @@ app.get("/auth/callback", async (req, res) => {
     // Render callback template to handle client-side hash/code tokens
     res.render("callback.ejs", {
         supabaseUrl: supabaseUrl || "",
-        supabaseAnonKey: supabaseKey || ""
+        supabaseAnonKey: supabasePublicKey
     });
 });
 
@@ -2114,7 +2089,7 @@ app.get("/login", (req, res) => {
     }
     res.render("login.ejs", {
         supabaseUrl: supabaseUrl || "",
-        supabaseAnonKey: supabaseKey || ""
+        supabaseAnonKey: supabasePublicKey
     });
 });
 
@@ -3191,8 +3166,7 @@ app.post("/api/responses/:id/hide", requireAuth, csrfProtection, async (req, res
         const r = all.find(x => String(x.id) === String(req.params.id));
         if (!r) return sendApiError(res, 404, "Response not found.", "NOT_FOUND");
         const post = await getPostById(r.postId);
-        const profile = await getOrCreateProfile(req.user, req);
-        if (!isUserPostAuthor(req.user, post, profile)) return sendApiError(res, 403, "Only the story author can hide responses.", "FORBIDDEN");
+        if (!isUserPostAuthor(req.user, post)) return sendApiError(res, 403, "Only the story author can hide responses.", "FORBIDDEN");
         const ids = new Set([String(r.id)]);
         let changed = true;
         while (changed) { changed = false; all.forEach(c => { if (c.parentId && ids.has(String(c.parentId)) && !ids.has(String(c.id))) { ids.add(String(c.id)); changed = true; } }); }
@@ -3213,8 +3187,7 @@ app.post("/api/posts/:id/discussion", requireAuth, csrfProtection, async (req, r
     try {
         const post = await getPostById(req.params.id);
         if (!post) return sendApiError(res, 404, "Story not found.", "NOT_FOUND");
-        const profile = await getOrCreateProfile(req.user, req);
-        if (!isUserPostAuthor(req.user, post, profile)) return sendApiError(res, 403, "Only the story author can manage discussion.", "FORBIDDEN");
+        if (!isUserPostAuthor(req.user, post)) return sendApiError(res, 403, "Only the story author can manage discussion.", "FORBIDDEN");
         const closed = !!req.body?.closed;
         const hidden = !!req.body?.hidden;
         await setPostDiscussionSetting(String(req.params.id), { closed, hidden });
@@ -3275,8 +3248,7 @@ app.get("/posts/:id", async (req, res, next) => {
 
             let isAuthor = false;
             if (req.user) {
-                const profile = await getOrCreateProfile(req.user, req);
-                isAuthor = isUserPostAuthor(req.user, post, profile);
+                isAuthor = isUserPostAuthor(req.user, post);
             }
 
             res.render("post.ejs", {
@@ -3300,8 +3272,7 @@ app.get("/edit/:id", requireAuth, async (req, res, next) => {
             return res.status(404).render("404.ejs", { message: "The post you wish to edit does not exist.", user: req.user });
         }
 
-        const profile = await getOrCreateProfile(req.user, req);
-        if (!isUserPostAuthor(req.user, post, profile)) {
+        if (!isUserPostAuthor(req.user, post)) {
             return res.status(403).render("404.ejs", { message: "Permission denied: You can only edit stories that you created.", user: req.user });
         }
 
@@ -3319,12 +3290,12 @@ app.post("/update/:id", requireAuth, csrfProtection, async (req, res, next) => {
             return res.status(404).render("404.ejs", { message: "The post to update could not be found.", user: req.user });
         }
 
-        const profile = await getOrCreateProfile(req.user, req);
-        if (!isUserPostAuthor(req.user, post, profile)) {
+        if (!isUserPostAuthor(req.user, post)) {
             return res.status(403).render("404.ejs", { message: "Permission denied: You can only edit stories that you authored.", user: req.user });
         }
 
         const { title, content, author, tags, coverImage } = req.body;
+        const profile = await getOrCreateProfile(req.user, req);
         if (!title?.trim() || !content?.trim() || !author?.trim()) {
             return res.status(400).render("404.ejs", { message: "Title, author, and content cannot be empty.", user: req.user });
         }
@@ -3359,8 +3330,7 @@ app.post("/delete/:id", requireAuth, csrfProtection, async (req, res, next) => {
             return res.status(404).render("404.ejs", { message: "The post to delete could not be found.", user: req.user });
         }
 
-        const profile = await getOrCreateProfile(req.user, req);
-        if (!isUserPostAuthor(req.user, post, profile)) {
+        if (!isUserPostAuthor(req.user, post)) {
             return res.status(403).render("404.ejs", { message: "Permission denied: You can only delete stories that you created.", user: req.user });
         }
 
