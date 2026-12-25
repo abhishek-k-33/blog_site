@@ -14,6 +14,8 @@ Nothing here has been run on the live project yet.
 | `migrations/..._blog_functions.sql` | Sign-up, claps, views, search, tags |
 | `migrations/..._blog_policies.sql` | Who may read and write which rows |
 | `migrations/..._blog_admin.sql` | Admin actions, and who may call which function |
+| `migrations/..._blog_keep_old_posts.sql` | Old posts stay when a linked account is deleted |
+| `migrations/..._blog_post_preview.sql` | A plain-text preview and the length of each post, for the cards |
 | `copy-old-data.sql` | **Draft, do not run yet.** Copies old posts into `blog` at launch (M9) |
 | `tests/` | The tests, invented data, and a small stand-in for Supabase (test only) |
 

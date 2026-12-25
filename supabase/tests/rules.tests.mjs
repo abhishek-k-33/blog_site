@@ -678,3 +678,36 @@ for (const [name, sql, rule] of mistakes) {
         await assert.rejects(rule, { name: "AssertionError" });
     });
 }
+
+test("a post keeps a plain-text preview and its length, which nobody can set by hand", async () => {
+    const ID = pid(9);
+    await db.must("begin");
+    try {
+        const save = (html) => db.must(`insert into blog.posts (id, owner_id, title, content) values
+            ('${ID}', '${ann.id}', 'x', $html$${html}$html$)
+            on conflict (id) do update set content = excluded.content`);
+        const read = async () => (await db.must(
+            `select preview, text_length, word_count from blog.posts where id = '${ID}'`)).rows[0].map(String);
+
+        await save('<p>So<b>up</b> &amp; bread</p><p>1 &lt; 2<br>ok&nbsp;then</p><img src="data:image/png;base64,AAAA">');
+        assert.deepEqual(await read(), ["Soup & bread 1 < 2 ok then", "26", "8"]);
+        await save("");
+        assert.deepEqual(await read(), ["", "0", "0"]);
+        await save(`<p>${"word ".repeat(1000)}</p>`);
+        const [preview, length, words] = await read();
+        assert.deepEqual([preview.length <= 400, length, words], [true, "4999", "1000"]);
+
+        // Input made to be slow must stay quick.
+        for (const bad of ["<", "<a ", "<!--", "&lt;"]) {
+            const start = Date.now();
+            await save(bad.repeat(Math.floor(200000 / bad.length)));
+            assert.ok(Date.now() - start < 3000, `slow for ${bad}`);
+        }
+
+        await refused(ann, `update blog.posts set preview = 'x' where id = '${PUBLIC}'`);
+        await refused(ann, `update blog.posts set text_length = 1 where id = '${PUBLIC}'`);
+        await refused(ann, "insert into blog.posts (title, preview) values ('x', 'x')");
+    } finally {
+        await db.must("rollback");
+    }
+});
