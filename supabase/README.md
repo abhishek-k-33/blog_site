@@ -48,14 +48,14 @@ You need Node 22 and podman or docker.
 
 It starts a small Postgres 17 without any network, runs everything, prints PASS or FAIL and removes the container. It never connects to Supabase. The first run downloads the Postgres image.
 
-`npm test` is separate and tests the old site.
+`pnpm test` and `pnpm test:e2e` are separate and test the website.
 
 ## Later: put it on the live project
 
 Only the owner does this, and only when we get there.
 
 1. **Make a backup** (Dashboard, Database, Backups, or an export) and try the steps on a separate test project first.
-2. In a terminal in this folder's parent: `npx supabase login`, then look at what would happen: `npx supabase db push --remote=<project-ref> --dry-run`. It should list exactly the four files. Run it again without `--dry-run` to apply them.
+2. In a terminal in this folder's parent: `npx supabase login`, then look at what would happen: `npx supabase db push --remote=<project-ref> --dry-run`. It should list exactly the files in `migrations/`. Run it again without `--dry-run` to apply them.
 3. Dashboard, Data API settings, **Exposed schemas**: add `blog`. Do **not** add `blog_private`.
 4. Turn on two-step login for the owner account in the new site.
 5. Make the owner account the admin. In Dashboard, Authentication, Users, copy your user id. Then in the SQL editor:

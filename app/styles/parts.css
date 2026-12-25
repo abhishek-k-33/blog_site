@@ -1,0 +1,275 @@
+/* Shared parts: design/DESIGN.md, parts 5 and 6. */
+
+.wrap {
+  width: min(1160px, 100% - 64px);
+  margin-inline: auto;
+}
+
+.icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Paper. Needs at least 100px of height for its fold. */
+.sheet {
+  position: relative;
+  border: 0 solid transparent;
+  border-image: var(--i-sheet) 50 fill / 50px;
+  filter: var(--rest);
+}
+.sheet-b {
+  border-image-source: var(--i-sheet-b);
+}
+/* Mero's paper: ink outline and ink text in both themes. */
+.sheet-amber {
+  --focus: var(--on-amber);
+  border-image-source: var(--i-amber);
+  color: var(--on-amber);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0 solid transparent;
+  border-image: var(--i-quiet) 18 fill / 18px;
+  font: 600 var(--t2) / 1 var(--font-body);
+  color: var(--text);
+  white-space: nowrap;
+}
+.btn:hover {
+  border-image-source: var(--i-quiet-hover);
+}
+.btn:active {
+  translate: 0 2px;
+}
+.btn-strong {
+  border-image-source: var(--i-strong);
+  color: var(--on-amber);
+}
+.btn-strong:hover {
+  border-image-source: var(--i-strong-hover);
+}
+.btn[aria-disabled="true"],
+.btn:disabled {
+  border-image-source: var(--i-off);
+  color: var(--muted);
+  cursor: not-allowed;
+  translate: none;
+}
+.dots {
+  width: 26px;
+  height: 6px;
+  background: radial-gradient(circle at 3px 3px, currentColor 2.6px, transparent 3px) 0 0 / 10px 6px;
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  color: var(--text);
+}
+
+.link {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--amber);
+  text-decoration-thickness: 4px;
+  text-underline-offset: 5px;
+  text-decoration-skip-ink: none;
+}
+.sheet-amber .link {
+  text-decoration-color: var(--on-amber);
+  text-decoration-thickness: 2px;
+}
+
+/* Fields */
+.input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0 solid transparent;
+  border-image: var(--i-field) 18 fill / 18px;
+  font: 400 var(--t2) / 1.4 var(--font-body);
+  color: var(--text);
+}
+.input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.input[aria-invalid="true"] {
+  border-image-source: var(--i-field-error);
+}
+.input:disabled {
+  border-image-source: var(--i-off);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+/* The browser's own autofill colour would cover the drawn field. */
+.input:autofill {
+  -webkit-text-fill-color: var(--text);
+  transition: background-color 9999s;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding-top: 3px;
+  border: 0 solid transparent;
+  border-image: var(--i-quiet) 18 fill / 14px;
+  font: 700 var(--t2) / 1 var(--font-display);
+  color: var(--text);
+}
+
+/* Tabs and tags: plain words, the current one is bold with a drawn underline */
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.tabs a {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: var(--t3);
+  white-space: nowrap;
+}
+.tabs a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+.tabs a[aria-current] {
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--i-marker) 0 calc(100% - 2px) / 100% 9px no-repeat;
+}
+
+/* Header */
+.top {
+  padding-top: 14px;
+}
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 60px;
+}
+.top::after {
+  content: "";
+  display: block;
+  height: 8px;
+  margin-top: 10px;
+  background: var(--i-line) 0 0 / 600px 8px repeat-x;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: auto;
+  font: 700 var(--t4) / 1 var(--font-display);
+}
+.logo img {
+  width: 44px;
+  height: 44px;
+}
+.logo span {
+  padding-top: 5px;
+}
+.search {
+  position: relative;
+  width: 300px;
+  margin-right: 8px;
+}
+.search .icon {
+  position: absolute;
+  left: 14px;
+  top: 13px;
+  pointer-events: none;
+}
+.search .input {
+  padding-left: 46px;
+}
+/* The theme button holds both icons and names; CSS shows the one that fits. */
+.when-dark {
+  display: none;
+}
+@variant dark {
+  .when-dark {
+    display: inline-grid;
+  }
+  .when-light {
+    display: none;
+  }
+}
+
+.bottom {
+  padding: 24px 0 32px;
+  font-size: var(--t1);
+  color: var(--muted);
+}
+
+@media (min-width: 901px) {
+  .only-small {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .search {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .wrap {
+    width: calc(100% - 32px);
+  }
+  .top {
+    padding-top: 6px;
+  }
+  .top::after {
+    margin-top: 4px;
+  }
+  .top-row {
+    gap: 0;
+  }
+  .top .btn {
+    padding: 0 14px;
+  }
+  .logo {
+    gap: 8px;
+  }
+  .logo img {
+    width: 40px;
+    height: 40px;
+  }
+  .tabs {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+@media (max-width: 359px) {
+  .logo span {
+    display: none;
+  }
+}

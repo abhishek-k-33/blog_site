@@ -1,7 +1,31 @@
+# Node / Next.js
 node_modules/
+.next/
+out/
+build/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+
+# Screenshots for visual review (kept locally)
+.screens/
+
+# Env and secrets
 .env
+.env.*
+!.env.example
+
+# Vercel
+.vercel
+
+# OS / editor
 .DS_Store
 *.log
+scratch/
+
+# Data files of the old site
 data.json
 profiles.json
 users.json
@@ -9,6 +33,5 @@ analytics.json
 follows.json
 bookmarks.json
 responses.json
-scratch/
 5.2+JSON/
 public/preview-*.html

@@ -1,0 +1,259 @@
+/* Page layouts: design/DESIGN.md, part 7. */
+
+/* Home greeting, signed-out visitors only */
+.hello {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  margin-top: 32px;
+  padding: 0 112px 0 48px;
+}
+.hello > div {
+  padding: 48px 0 44px;
+}
+.hello h1 {
+  margin-bottom: 16px;
+  font-size: var(--t7);
+  line-height: 1.02;
+}
+.hello p {
+  font-size: var(--t3);
+}
+.hello img {
+  width: auto;
+  height: 236px;
+  translate: 0 calc(3% - 3px);
+}
+
+/* The desk: 6 columns, a note takes 2 */
+.desk {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 32px;
+}
+.note {
+  display: flex;
+  flex-direction: column;
+  grid-column: span 2;
+  min-height: 290px;
+  padding: 28px 30px 24px;
+}
+.note h3 {
+  font-size: var(--t3);
+}
+.note .big {
+  margin: 16px 0 24px;
+  font: 700 var(--t5) / 1.12 var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.note .foot {
+  margin-top: auto;
+  padding-right: 36px;
+  font-size: var(--t1);
+  color: var(--muted);
+}
+
+/* Sign in and its sister pages: Mero's sheet beside a form sheet */
+.door {
+  display: grid;
+  grid-template-columns: 1fr 480px;
+  align-content: start;
+  gap: 32px;
+  margin-block: 48px;
+}
+.door-mero {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 48px 48px 0;
+}
+.door-mero h1 {
+  margin-bottom: 16px;
+  font-size: var(--t7);
+  line-height: 1.02;
+}
+.door-mero p {
+  max-width: 24em;
+  font-size: var(--t3);
+}
+.door-mero img {
+  /* One height for every pose, so the sheet does not grow with a taller one. */
+  width: auto;
+  max-width: 100%;
+  height: 310px;
+  margin: auto auto 0 0;
+  object-fit: contain;
+  object-position: left bottom;
+  translate: 0 calc(3.4% - 3px);
+}
+.door-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 40px 44px 44px;
+}
+.door-form form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.door-form .btn {
+  width: 100%;
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-block: -6px;
+  font-size: var(--t1);
+  color: var(--muted);
+}
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: var(--rule);
+}
+
+/* One big amber sheet: page not found, not built yet */
+.stage {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 32px;
+  margin-block: 48px 32px;
+  padding: 0 112px 0 48px;
+}
+.stage > div {
+  align-self: center;
+  padding: 48px 0 52px;
+}
+.stage h1 {
+  margin-bottom: 16px;
+  font-size: var(--t7);
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+}
+.stage p {
+  max-width: 26em;
+  margin-bottom: 24px;
+  font-size: var(--t3);
+}
+.stage img {
+  width: auto;
+  height: 330px;
+  translate: 0 calc(3.2% - 3px);
+}
+
+@media (max-width: 1219px) {
+  .hello,
+  .stage {
+    padding-right: 72px;
+  }
+  .door {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 900px) {
+  .hello h1,
+  .door-mero h1,
+  .stage h1 {
+    font-size: var(--t6);
+    line-height: 1.08;
+  }
+  .note {
+    grid-column: span 3;
+  }
+  .door {
+    grid-template-columns: minmax(0, 520px);
+    justify-content: center;
+  }
+  .door-mero {
+    display: grid;
+    grid-template-columns: 1fr 200px;
+    gap: 0;
+    align-items: end;
+    padding: 24px 24px 0;
+  }
+  .door-mero > div {
+    align-self: center;
+    padding-bottom: 24px;
+  }
+  .door-mero img {
+    width: 100%;
+    height: 168px;
+    object-position: right bottom;
+  }
+  .stage img {
+    height: 260px;
+  }
+}
+@media (max-width: 600px) {
+  .hello {
+    display: block;
+    margin-top: 24px;
+    padding: 0 24px;
+  }
+  .hello > div {
+    padding: 28px 0 32px;
+  }
+  .hello h1 {
+    font-size: var(--t7);
+    white-space: nowrap;
+  }
+  .hello p {
+    max-width: 7em;
+  }
+  .hello img {
+    position: absolute;
+    right: 36px;
+    bottom: 0;
+    height: 134px;
+  }
+  .desk {
+    gap: 24px;
+  }
+  .note {
+    grid-column: 1 / -1;
+    min-height: 200px;
+    padding: 24px 24px 20px;
+  }
+  .door {
+    margin-block: 24px;
+  }
+  .door-mero {
+    grid-template-columns: 1fr 160px;
+    padding: 20px 20px 0;
+  }
+  .door-mero p {
+    display: none;
+  }
+  .door-mero img {
+    height: 134px;
+  }
+  .door-form {
+    gap: 20px;
+    padding: 28px 24px 44px;
+  }
+  .door-form form {
+    gap: 20px;
+  }
+  .stage {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 48px;
+    padding: 0 24px;
+  }
+  .stage > div {
+    padding: 28px 0 20px;
+  }
+  .stage h1 {
+    font-size: var(--t7);
+  }
+  .stage img {
+    height: 210px;
+    justify-self: center;
+  }
+}
