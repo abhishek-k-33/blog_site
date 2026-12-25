@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="miniblogs.css"><script src="mock.js"></script><title>Write - miniblogs</title></head><body data-user="edit">
+<main class="wrap studio">
+  <div>
+    <div class="tools" role="toolbar" aria-label="Text style"><button class="icon-btn" aria-label="Bold">B</button><button class="icon-btn" aria-label="Italic"><i>I</i></button><button class="icon-btn" aria-label="Heading">H</button><button class="icon-btn" aria-label="List" data-i="list"></button><button class="icon-btn" aria-label="Quote" data-i="quote"></button><button class="icon-btn" aria-label="Link" data-i="link"></button><button class="icon-btn" aria-label="Picture" data-i="image"></button></div>
+    <section class="sheet draft"><input class="title" aria-label="Title" value="Soup day"><div class="big" role="textbox" aria-multiline="true" aria-label="Your post">Soup again. Nobody is complaining.<span class="caret"></span></div></section>
+  </div>
+  <aside class="extras">
+    <div><label class="field"><span>Tags</span><input class="input" placeholder="Add a tag"></label><div class="words"><button data-tail>Thoughts</button><button data-tail>Kitchen</button></div></div>
+    <div class="field"><span>Cover image</span><button class="drop" data-i="image">Choose a picture</button><small class="hint">Optional. Short posts look good without one.</small></div>
+  </aside>
+</main>
+<script>document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('[data-tail]').forEach(e=>{e.setAttribute('aria-label','Remove tag '+e.textContent);e.insertAdjacentHTML('beforeend',icon('close'))}))</script>
+</body></html>

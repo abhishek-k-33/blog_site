@@ -1,6 +1,6 @@
 # miniblogs v2: plan
 
-Status: design approved 2026-12-25. M0 code merged (PR #3). Building M2 onwards waits for the owner's go-ahead.
+Status: design approved 2026-12-25. M0 code merged (PR #3). M2 in progress.
 
 ## Goal
 
@@ -25,6 +25,8 @@ A fast, good-looking blog where anyone can read, and signed-in people can write,
 | Who can write | Anyone who signs up |
 | Old posts | All copied to v2 |
 | Admin | One owner account only |
+| Hidden posts | The author still sees their own hidden post and the reason |
+| Later, not in v2 launch | "Let people follow me" switch, "Hide from search engines" switch, holding suspicious comments |
 
 **Kept:** email and Google login, posts, tags, search, profiles, follows, bookmarks, claps, comments, dark mode, data export.
 **Added:** drafts, reading without login, reports, admin tab.
