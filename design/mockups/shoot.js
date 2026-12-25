@@ -1,5 +1,5 @@
 // Takes every mockup picture in one browser. Run: node shoot.js [name filter]
-const {chromium}=require(process.env.PW||"/home/minimystical/Development/Visual regression testing/Visual Regression Testing Project/node_modules/playwright");
+const {chromium}=require(process.env.PW||"playwright");
 (async()=>{const b=await chromium.launch();const only=process.argv[2]||'';
 const pages=[['home','home.html?'],['home-signedin','home.html?user=in&'],['post','post.html?'],['shortpost','post.html?kind=note&'],['login','login.html?'],['write','write.html?'],['published','published.html?'],['delete-confirm','post.html?kind=own&'],['profile','profile.html?'],['profile-own','profile.html?own=1&'],['settings','settings.html?'],['empty','empty.html?'],['notfound','notfound.html?'],['admin-overview','admin-overview.html?'],['admin-posts','admin-posts.html?']];
 const jobs=[];for(const w of [1440,375])for(const t of ['light','dark'])for(const [n,u] of pages)jobs.push([`${n}-${t}-${w}`,u+'theme='+t,w]);

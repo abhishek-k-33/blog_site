@@ -635,6 +635,24 @@ check("deleting an account removes its own data and nothing else", async () => {
     assert.equal(await left("blog.admin_log"), "1");
 });
 
+check("an old post linked to an account survives that account", async () => {
+    const add = (n, owner, status, title = "Old") => sys(`insert into blog.posts (id, owner_id, legacy_author_name, title, content, status, imported)
+        values ('${pid(n)}', '${owner}', 'Old name', '${title}', '<p>x</p>', '${status}', true)`);
+    await add(7, bob.id, "published");
+    await add(8, bob.id, "draft", " ");
+    await add(9, pia.id, "published");
+    for (const who of [bob, pia]) await allowed("supabase_auth_admin", `delete from auth.users where id = '${who.id}'`, 1);
+
+    const kept = (await sys(`select id, coalesce(owner_id::text, ''), status, hidden_at is not null from blog.posts
+        where id in (${list([pid(7), pid(8), pid(9)])}) order by id`)).rows;
+    assert.deepEqual(kept, [[pid(7), "", "published", "f"], [pid(8), "", "published", "t"], [pid(9), "", "published", "t"]]);
+    // Only the one that was public before is public now.
+    assert.equal(await value("anon", `select count(*) from blog.posts where id in (${list([pid(7), pid(8), pid(9)])})`), "1");
+    assert.equal(await value(owner, `select count(*) from blog.posts where id in (${list([pid(7), pid(8), pid(9)])})`), "3");
+    // A normal post still goes with its account.
+    assert.equal((await sys(`select count(*) from blog.posts where id = '${PRIVATE}'`)).rows[0][0], "0");
+});
+
 // Do these tests notice a mistake? Break a rule on purpose; the check must fail. ------------------
 
 const mistakes = [

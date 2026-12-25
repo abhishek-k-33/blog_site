@@ -78,7 +78,7 @@ After that `blog` and `blog_private` can stay where they are. Dropping them dele
 
 `copy-old-data.sql` stops with an error unless you confirm it first; the top of the file says how. It only reads the old tables, and either copies everything or nothing. It keeps post ids, so old links work.
 
-- An owner is linked only when the old post has the id of an existing account. The other posts are listed at the end; the admin can link them later.
+- An owner is linked only when the old post has the id of an existing account. The other posts are listed at the end; the admin can link them later. If a linked account is deleted, the old post stays, without an owner.
 - Emails and phone numbers are not copied. The old site sometimes hid the author's email inside a post; that is removed from the copy.
 - Not copied: claps on responses, view details (only the total), profile cover, location and links, and profile pictures stored as raw data.
 - The old site could also keep follows, bookmarks, responses and profiles inside `__SYSTEM_` rows of `posts`. Those rows are skipped. Before launch, check whether they hold anything the real tables do not.
