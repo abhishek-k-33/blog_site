@@ -156,7 +156,7 @@ const functionsAreLockedDown = async () => {
 
 check("every table has row-level security", async () => {
     await tablesAllHaveRls();
-    assert.equal((await sys("select count(*) from pg_tables where schemaname = 'blog'")).rows[0][0], "15");
+    assert.equal((await sys("select count(*) from pg_tables where schemaname = 'blog'")).rows[0][0], "16");
 });
 check("no function is open to PUBLIC and all have an empty search_path", functionsAreLockedDown);
 check("SECURITY DEFINER functions: exact list each client role may call", async () => {
@@ -169,8 +169,8 @@ check("SECURITY DEFINER functions: exact list each client role may call", async 
         "add_claps", "admin_delete_post", "admin_hide_comment", "admin_hide_post", "admin_link_post_owner",
         "admin_merge_tags", "admin_pause_user", "admin_rename_tag", "admin_resolve_report", "admin_restore_comment",
         "admin_restore_post", "admin_set_featured", "admin_unpause_user", "admin_update_settings",
-        "can_comment_on", "can_react_to_post", "can_write", "ensure_my_profile", "is_admin",
-        "post_counts", "record_view", "search_posts", "set_comment_hidden", "set_post_tags"]);
+        "can_add_picture", "can_comment_on", "can_react_to_post", "can_write", "discard_edits", "ensure_my_profile",
+        "is_admin", "post_counts", "publish_post", "record_view", "save_post", "search_posts", "set_comment_hidden", "set_post_tags"]);
 });
 check("table rights: exact list per client role", async () => {
     const r = await sys(`select grantee, privilege_type, string_agg(table_name, ' ' order by table_name)
@@ -180,7 +180,7 @@ check("table rights: exact list per client role", async () => {
     assert.deepEqual(r.rows, [
         ["anon", "SELECT", "comments follows post_tags posts profile_details profiles site_settings tags"],
         ["authenticated", "DELETE", "bookmarks comments follows posts"],
-        ["authenticated", "SELECT", "account_pauses admin_log bookmarks claps comments follows post_tags posts profile_details profiles reports site_settings tags"],
+        ["authenticated", "SELECT", "account_pauses admin_log bookmarks claps comments follows post_edits post_tags posts profile_details profiles reports site_settings tags"],
         ["service_role", "SELECT", "profiles site_settings"],
     ]);
 });
@@ -724,4 +724,144 @@ test("a post keeps a plain-text preview and its length, which nobody can set by 
     } finally {
         await db.must("rollback");
     }
+});
+
+// Writing (M5) ---------------------------------------------------------------
+
+const NEW = pid(8);
+const save = (id, version, { title = "t", content = "<p>c</p>", cover = null, alt = "", tags = [] } = {}) =>
+    `select blog.save_post('${id}', ${version}, $q$${title}$q$, $q$${content}$q$, ${cover ? `'${cover}'` : "null"}, '${alt}',
+        array[${tags.map((t) => `'${t}'`).join(",")}]::text[])`;
+const publish = (id, version) => `select blog.publish_post('${id}', ${version})`;
+const discard = (id, version) => `select blog.discard_edits('${id}', ${version})`;
+const tagsOf = async (id) => (await sys(`select t.name from blog.post_tags pt join blog.tags t on t.id = pt.tag_id
+    where pt.post_id = '${id}' order by 1`)).rows.flat();
+
+check("a draft is saved, published, changed and published again", async () => {
+    assert.equal(await value(ann, save(NEW, 0, { title: "One", tags: ["#Soup", "soup", " Day "] })), "1");
+    assert.deepEqual(await tagsOf(NEW), ["Day", "Soup"]);
+    assert.equal(await value(ann, save(NEW, 1, { title: "Two", tags: ["Day"], cover: "/pictures/x.webp", alt: "A cat" })), "2");
+    assert.deepEqual(await tagsOf(NEW), ["Day"]);
+    assert.equal(await value("anon", `select count(*) from blog.posts where id = '${NEW}'`), "0");
+
+    assert.equal(await value(ann, publish(NEW, 2)), "3");
+    const seen = `select title || '|' || coalesce(cover_url, '-') || '|' || cover_alt from blog.posts where id = '${NEW}'`;
+    assert.equal(await value("anon", seen), "Two|/pictures/x.webp|A cat");
+    const firstTime = await value("anon", `select published_at from blog.posts where id = '${NEW}'`);
+
+    assert.equal(await value(ann, save(NEW, 3, { title: "Three", content: "<p>new</p>", tags: ["Later"] })), "4");
+    assert.equal(await value("anon", seen), "Two|/pictures/x.webp|A cat", "waiting changes are not public");
+    assert.deepEqual(await tagsOf(NEW), ["Day"]);
+    assert.equal(await value("anon", "select count(*) from blog.tags where name = 'Later'"), "0");
+
+    assert.equal(await value(ann, publish(NEW, 4)), "5");
+    assert.equal(await value("anon", seen), "Three|-|");
+    assert.deepEqual(await tagsOf(NEW), ["Later"]);
+    assert.equal(await value(ann, "select count(*) from blog.post_edits"), "0");
+    assert.equal(await value("anon", `select published_at from blog.posts where id = '${NEW}'`), firstTime);
+    assert.equal(await value(ann, publish(NEW, 5)), "5", "nothing to publish changes nothing");
+});
+
+check("an older version never overwrites a newer one", async () => {
+    await allowed(ann, save(NEW, 0, { title: "One" }));
+    assert.equal(await value(ann, save(NEW, 0, { title: "Again" })), "", "the first save sent twice");
+    await allowed(ann, save(NEW, 1, { title: "Two" }));
+    for (const old of [save(NEW, 1, { title: "Old tab" }), publish(NEW, 1), discard(NEW, 1), publish(NEW, "null")]) {
+        assert.equal(await value(ann, old), "", old);
+    }
+    assert.equal(await value(ann, `select title || status from blog.posts where id = '${NEW}'`), "Twodraft");
+    await refused(ann, save(NEW, "null"), "22004");
+    await refused(ann, save(pid(7), 3), "P0002"); // deleted in another tab: say so, do not bring it back
+});
+
+check("waiting changes can be thrown away", async () => {
+    assert.equal(await value(ann, save(PUBLIC, 0, { title: "Changed" })), "1");
+    assert.equal(await value(ann, discard(PUBLIC, 1)), "2");
+    assert.equal(await value(ann, "select count(*) from blog.post_edits"), "0");
+    assert.equal(await value("anon", `select title from blog.posts where id = '${PUBLIC}'`), "Public soup");
+});
+
+check("nobody else can see, save, publish or discard", async () => {
+    await allowed(ann, save(PUBLIC, 0, { title: "Secret plan" }));
+    for (const who of [bob, owner, "anon"]) {
+        const count = await db.as(who, "select count(*) from blog.post_edits");
+        assert.ok(!count.ok || count.rows[0][0] === "0", "waiting changes are private");
+    }
+    for (const who of [bob, owner]) {
+        for (const id of [PUBLIC, DRAFT, LEGACY]) {
+            for (const act of [save(id, 0), save(id, 1), publish(id, 1), discard(id, 1)]) await refused(who, act, "P0002");
+        }
+    }
+    for (const act of [save(NEW, 0), publish(PUBLIC, 1), discard(PUBLIC, 1)]) await refused("anon", act);
+    for (const sql of [
+        "insert into blog.post_edits (post_id, title, content, cover_alt, tags) values ('" + PUBLIC + "', '', '', '', '{}')",
+        "update blog.post_edits set title = 'x'", "delete from blog.post_edits",
+        `update blog.posts set edit_version = 9 where id = '${PUBLIC}'`,
+    ]) await refused(ann, sql);
+});
+
+check("a paused person cannot save, publish or add pictures", async () => {
+    await sys(`insert into blog.account_pauses (user_id, reason) values ('${ann.id}', 'x')`);
+    for (const act of [save(NEW, 0), save(DRAFT, 0), publish(DRAFT, 0), discard(PUBLIC, 0)]) await refused(ann, act);
+    await refused(ann, picture(PUBLIC));
+});
+
+check("limits: title, length and tags", async () => {
+    await allowed(ann, save(NEW, 0, { title: " " }));
+    await refused(ann, publish(NEW, 1), "22023");
+    for (const id of [NEW, PUBLIC]) {
+        const v = id === NEW ? 1 : 0;
+        await refused(ann, save(id, v, { title: "x".repeat(201) }), "23514");
+        await refused(ann, save(id, v, { tags: ["x".repeat(41)] }), "22023");
+        await refused(ann, save(id, v, { tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }), "22023");
+        const r = await db.as(ann, `select blog.save_post('${id}', ${v}, 't', repeat('x', 200001))`);
+        assert.equal(r.code, "23514");
+    }
+    await allowed(ann, save(PUBLIC, 0, { title: "" }));
+    await refused(ann, publish(PUBLIC, 1), "22023");
+});
+
+check("a hidden post can be changed but stays hidden", async () => {
+    await allowed(ann, save(HIDDEN, 0, { title: "Better" }));
+    assert.equal(await value(ann, publish(HIDDEN, 1)), "2");
+    assert.equal(await value("anon", `select count(*) from blog.posts where id = '${HIDDEN}'`), "0");
+});
+
+check("an old post keeps its summary until its text changes, and its new owner's changes stay theirs", async () => {
+    await sys(`update blog.posts set owner_id = '${ann.id}', excerpt = 'old summary' where id = '${LEGACY}'`);
+    const excerpt = `select excerpt from blog.posts where id = '${LEGACY}'`;
+    await allowed(ann, save(LEGACY, 0, { title: "New title", content: "<p>zebra old</p>" }));
+    await allowed(ann, publish(LEGACY, 1));
+    assert.equal(await value("anon", excerpt), "old summary");
+    await allowed(ann, save(LEGACY, 2, { content: "<p>new</p>" }));
+    await allowed(ann, publish(LEGACY, 3));
+    assert.equal(await value("anon", excerpt), "");
+
+    await allowed(ann, save(LEGACY, 4, { content: "<p>half done</p>" }));
+    await sys(`update blog.posts set owner_id = '${bob.id}' where id = '${LEGACY}'`);
+    assert.equal((await sys("select count(*) from blog.post_edits")).rows[0][0], "0");
+});
+
+const file = (n, type = "webp") => `40000000-0000-4000-8000-${String(n).padStart(12, "0")}.${type}`;
+const picture = (post, name = file(1), bucket = "post-pictures", who = ann) =>
+    `insert into storage.objects (bucket_id, name, owner_id) values ('${bucket}', '${post}/${name}', '${who.id}')`;
+
+check("pictures: only on your own posts, with a proper name, and not too many", async () => {
+    await allowed(ann, picture(DRAFT), 1);
+    await refused(bob, picture(PUBLIC, file(2), "post-pictures", bob));
+    await refused("anon", picture(PUBLIC, file(2)));
+    for (const name of [file(3, "svg"), file(3, "html"), "x.webp", `../${file(3)}`, `a/${file(3)}`, `${file(3)}\n`]) {
+        await refused(ann, picture(PUBLIC, name));
+    }
+    await refused(ann, picture("nothing"));
+    assert.equal(await value(bob, "select count(*) from storage.objects"), "0");
+    await noEffect(bob, "delete from storage.objects");
+
+    await sys(`insert into storage.objects (bucket_id, name, owner_id)
+        select 'post-pictures', '${PUBLIC}/' || gen_random_uuid() || '.webp', '${ann.id}' from generate_series(1, 49)`);
+    await allowed(ann, picture(PUBLIC, file(4)), 1);
+    await refused(ann, picture(PUBLIC, file(5)));
+
+    await allowed(ann, `delete from blog.posts where id = '${DRAFT}'`, 1);
+    await allowed(ann, `delete from storage.objects where name like '${DRAFT}/%'`, 1);
 });

@@ -16,6 +16,7 @@ Nothing here has been run on the live project yet.
 | `migrations/..._blog_admin.sql` | Admin actions, and who may call which function |
 | `migrations/..._blog_keep_old_posts.sql` | Old posts stay when a linked account is deleted |
 | `migrations/..._blog_post_preview.sql` | A plain-text preview and the length of each post, for the cards |
+| `migrations/..._blog_writing.sql` | Saving, publishing, unfinished changes, and the folder for pictures |
 | `copy-old-data.sql` | **Draft, do not run yet.** Copies old posts into `blog` at launch (M9) |
 | `tests/` | The tests, invented data, and a small stand-in for Supabase (test only) |
 
@@ -27,6 +28,7 @@ Nothing here has been run on the live project yet.
 | `profile_details` | Bio and picture. Hidden when the profile is private |
 | `account_pauses` | Paused accounts: they can read but not write |
 | `posts` | All posts. Drafts are visible to their owner only, not even to the admin |
+| `post_edits` | Changes to a public post that are not published yet. Only the author sees them |
 | `tags`, `post_tags` | Tags, and which post has which |
 | `comments` | Comments and one level of replies |
 | `claps` | How often a person clapped for a post, 1 to 50 |
@@ -37,8 +39,9 @@ Nothing here has been run on the live project yet.
 | `admin_log` | Every admin action. Lines can be added, never changed |
 | `site_settings` | One row: sign-ups open, comments open, notice |
 
-Two things to remember when building the site:
+Things to remember when building the site:
 
+- Save with `save_post()`, not by writing to `posts`. It answers null when the post was saved somewhere else in the meantime. Then nothing was written, and the person must be asked.
 - `posts.content` is HTML that a user can write straight through the API. **Clean it every time it is shown.** Comments, titles and names are plain text: show them as text.
 - Leave `owner_id`, `author_id`, `user_id` and similar out of inserts. The database fills them in and refuses calls that send them. Adding a report must not ask for the row back, because the reporter may not read it.
 

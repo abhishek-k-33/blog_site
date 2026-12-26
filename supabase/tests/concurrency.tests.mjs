@@ -49,3 +49,16 @@ for (const [name, first, second, total] of [
         await watcher.must("delete from blog.claps");
     });
 }
+
+test("two saves at once: one wins, the other is told", async () => {
+    const save = (text) => `select blog.save_post('${post}', (select edit_version from blog.posts where id = '${post}'), '${text}', '')`;
+    await signIn(a);
+    await signIn(b);
+    assert.equal((await a.must(save("first"))).rows[0][0], "1");
+    const waiting = b.must(save("second"));
+    await waitForLock();
+    await a.must("commit");
+    assert.equal((await waiting).rows[0][0], "");
+    await b.must("commit");
+    assert.equal((await watcher.must("select title from blog.post_edits")).rows[0][0], "first");
+});
