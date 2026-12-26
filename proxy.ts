@@ -62,5 +62,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|icon.svg|favicon.ico).*)"],
+  // Not for pictures in posts: they are the same for everybody and browsers may keep them.
+  matcher: ["/((?!_next/static|_next/image|icon.svg|favicon.ico|pictures/).*)"],
 };

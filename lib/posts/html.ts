@@ -60,7 +60,11 @@ export function safeImage(value: string | null | undefined): string | null {
 /** "span" is not on the list, so only the text of a bad link stays, and nothing of a bad picture. */
 const JUST_TEXT: sanitizeHtml.Tag = { tagName: "span", attribs: {} };
 
-const options: sanitizeHtml.IOptions = {
+const PAGE_PICTURE = { loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" };
+const PAGE_LINK = { rel: "nofollow ugc noopener noreferrer" };
+
+/** The same list for a page and for saving. What only a page needs is not stored in the post. */
+const optionsFor = (page: boolean): sanitizeHtml.IOptions => ({
   allowedTags: [...TEXT_TAGS, ...BLOCK_TAGS],
   allowedAttributes: {
     a: ["href", "rel"],
@@ -76,18 +80,17 @@ const options: sanitizeHtml.IOptions = {
     strike: "s",
     a: (_, { href }) => {
       const link = safeLink(href);
-      return link
-        ? { tagName: "a", attribs: { href: link, rel: "nofollow ugc noopener noreferrer" } }
-        : JUST_TEXT;
+      return link ? { tagName: "a", attribs: { href: link, ...(page && PAGE_LINK) } } : JUST_TEXT;
     },
     img: (_, { src, alt = "" }) => {
       const image = safeImage(src);
       if (!image) return JUST_TEXT;
-      const fixed = { loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" };
-      return { tagName: "img", attribs: { src: image, alt, ...fixed } };
+      return { tagName: "img", attribs: { src: image, alt, ...(page && PAGE_PICTURE) } };
     },
   },
-};
+});
+const forPage = optionsFor(true);
+const forStorage = optionsFor(false);
 
 /** The page has its own h1. The headings used in the post become h2, h3 and so on, without gaps. */
 function shiftHeadings(html: string): string {
@@ -129,7 +132,7 @@ function asBrowsersReadIt(html: string): string | null {
  * added here are ours; none can come from a post.
  */
 export function cleanPost(content: string): string {
-  const html = shiftHeadings(dropEmpty(sanitizeHtml(content, options)))
+  const html = shiftHeadings(dropEmpty(sanitizeHtml(content, forPage)))
     .replace(/<blockquote>([^]*?)<\/blockquote>/g, (whole, inside: string) =>
       !inside.includes("<blockquote>") && inside.replace(/<[^>]*>/g, "").length <= 160
         ? `<blockquote class="pull">${inside}</blockquote>`
@@ -138,9 +141,40 @@ export function cleanPost(content: string): string {
     .replaceAll("<table>", '<div class="table-box" role="region" aria-label="Table" tabindex="0"><table>')
     .replaceAll("</table>", "</table></div>")
     .trim();
-  return asBrowsersReadIt(html) ?? sanitizeHtml(content, { allowedTags: [], nonTextTags: DROP_WITH_CONTENT });
+  return asBrowsersReadIt(html) ?? justText(content);
 }
+const justText = (content: string) =>
+  sanitizeHtml(content, { allowedTags: [], nonTextTags: DROP_WITH_CONTENT });
+
+/** Before saving. An extra layer: whoever shows a post must still use cleanPost. */
+export const cleanForSaving = (content: string) =>
+  asBrowsersReadIt(sanitizeHtml(content, forStorage)) ?? justText(content);
+
+/** What the editor starts with: the post as readers see it, without the boxes and classes of the page. */
+export const cleanForEditor = (content: string) =>
+  asBrowsersReadIt(shiftHeadings(dropEmpty(sanitizeHtml(content, forStorage))).trim()) ?? justText(content);
+
+/** Things that this site never shows, but that an old post may still hold. Publishing a new text removes them. */
+export const hasLostParts = (content: string) =>
+  /<(iframe|video|audio|embed|object|svg|math)[\s>]/i.test(content);
 
 /** Only words: no pictures, lists, headings, quotes, code or tables. Such a post may be set in big type. */
 export const isOnlyWords = (cleanHtml: string) =>
   [...cleanHtml.matchAll(/<([a-z][a-z0-9]*)/g)].every((match) => TEXT_TAGS.includes(match[1]));
+
+/**
+ * The plain text as the database counts it (blog_private.html_to_text), for a text whose
+ * length the database has not stored yet. A browser test compares the two.
+ */
+export function plainText(cleanHtml: string): string {
+  return cleanHtml
+    .replace(/<\/?(?:a|b|i|u|s|strong|em|code|mark|small|del|ins)(?: (?:"[^"]*"|[^">])*)?>/g, "")
+    .replace(/<(?:"[^"]*"|[^">])*>/g, " ")
+    .replaceAll("&nbsp;", " ")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&amp;", "&")
+    .replace(/[\s\u00a0]+/g, " ")
+    .trim();
+}

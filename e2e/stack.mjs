@@ -1,6 +1,7 @@
 // A small Supabase on this computer, with invented data only: Postgres, the real
-// login server (GoTrue), the real data API (PostgREST), one address in front of
-// both, and a mailbox that catches every email. Everything listens on 127.0.0.1.
+// login server (GoTrue), the real data API (PostgREST), the real picture storage, one
+// address in front of them, and a mailbox that catches every email. Everything listens
+// on 127.0.0.1.
 import { spawnSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -13,8 +14,9 @@ const IMAGES = {
   postgres: "docker.io/library/postgres:17-alpine", // Supabase runs Postgres 17
   auth: "docker.io/supabase/gotrue:v2.200.0",
   rest: "docker.io/postgrest/postgrest:v16.8",
+  storage: "docker.io/supabase/storage-api:v1.112.46",
 };
-const PORT = { gateway: 54421, postgres: 54422, auth: 54423, rest: 54424, smtp: 54425 };
+const PORT = { gateway: 54421, postgres: 54422, auth: 54423, rest: 54424, smtp: 54425, storage: 54426 };
 export const APP_URL = "http://localhost:54420";
 export const GATEWAY_URL = `http://127.0.0.1:${PORT.gateway}`;
 
@@ -134,11 +136,11 @@ const mailbox = net.createServer((socket) => {
   });
 });
 
-// ---- one address for login and data, as on Supabase ----------------------------
+// ---- one address for login, data and pictures, as on Supabase -------------------
 
 const gateway = http.createServer((req, res) => {
   if (req.url === "/mails") return res.end(JSON.stringify(mails));
-  const [, prefix, rest] = /^\/(auth|rest)\/v1(\/.*)$/.exec(req.url) ?? [];
+  const [, prefix, rest] = /^\/(auth|rest|storage)\/v1(\/.*)$/.exec(req.url) ?? [];
   if (!prefix) return res.writeHead(404).end();
   const upstream = http.request(
     { host: "127.0.0.1", port: PORT[prefix], path: rest, method: req.method, headers: req.headers },
@@ -208,6 +210,29 @@ export async function startStack() {
     GOTRUE_LOG_LEVEL: "warn",
   });
   await until("The login server", answers(`http://127.0.0.1:${PORT.auth}/health`));
+
+  // Before our migrations: they add a bucket and rules to the tables this server makes.
+  start("storage", "192m", {
+    SERVER_HOST: "127.0.0.1",
+    SERVER_PORT: PORT.storage,
+    DATABASE_URL: `postgres://supabase_storage_admin@127.0.0.1:${PORT.postgres}/app`,
+    DB_INSTALL_ROLES: false, // setup.sql has them
+    DATABASE_MAX_CONNECTIONS: 5,
+    AUTH_JWT_SECRET: secret,
+    ANON_KEY: KEYS.anon,
+    SERVICE_KEY: KEYS.service,
+    STORAGE_BACKEND: "file",
+    STORAGE_FILE_BACKEND_PATH: "/tmp/storage",
+    STORAGE_S3_BUCKET: "local",
+    STORAGE_S3_REGION: "local",
+    TENANT_ID: "local",
+    REGION: "local",
+    UPLOAD_FILE_SIZE_LIMIT: 10_000_000,
+    ENABLE_IMAGE_TRANSFORMATION: false,
+    LOG_LEVEL: "warn",
+    NODE_OPTIONS: "--max-old-space-size=128",
+  });
+  await until("The picture storage", answers(`http://127.0.0.1:${PORT.storage}/status`));
 
   const migrations = path.join(here, "..", "supabase", "migrations");
   for (const file of readdirSync(migrations)

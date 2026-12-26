@@ -19,6 +19,9 @@
   "dependencies": {
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.121.0",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
     "next": "16.5.0",
     "parse5": "8.1.1",
     "react": "19.3.1",

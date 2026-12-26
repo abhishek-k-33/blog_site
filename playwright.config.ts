@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 /** Started by e2e/run.mjs (pnpm test:e2e), which first starts the site and the login server. */
 export default defineConfig({
+  tsconfig: "./e2e/tsconfig.json",
   testDir: "e2e",
   workers: 1,
   timeout: 30_000,

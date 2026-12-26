@@ -80,6 +80,13 @@ a.sheet:hover {
 .btn-strong:hover {
   border-image-source: var(--i-strong-hover);
 }
+.btn-danger {
+  border-image-source: var(--i-danger);
+  color: var(--error);
+}
+.btn-danger:hover {
+  border-image-source: var(--i-danger-hover);
+}
 .btn[aria-disabled="true"],
 .btn:disabled {
   border-image-source: var(--i-off);
@@ -127,6 +134,12 @@ a.sheet:hover {
 .sheet-amber .link {
   text-decoration-color: var(--on-amber);
   text-decoration-thickness: 2px;
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 /* Fields */
@@ -193,11 +206,14 @@ a.sheet:hover {
   text-underline-offset: 7px;
 }
 .tabs a[aria-current] {
-  /* On phones the row starts at the current one (browsers that know this property). */
-  scroll-initial-target: nearest;
   font-weight: 600;
   text-decoration: none;
   background: var(--i-marker) 0 calc(100% - 2px) / 100% 9px no-repeat;
+}
+/* On phones a long row starts at the current one (browsers that know this property).
+   Short rows always fit, and there it would scroll the page instead. */
+.tabs:has(> :nth-child(4)) a[aria-current] {
+  scroll-initial-target: nearest;
 }
 
 /* Header */

@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
-import { cleanPost, isOnlyWords, safeImage, safeLink } from "./html";
+import {
+  cleanForEditor,
+  cleanForSaving,
+  cleanPost,
+  isOnlyWords,
+  plainText,
+  safeImage,
+  safeLink,
+} from "./html";
 
 const PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -231,3 +239,39 @@ test.each([
   ["mailto:a@example.com", null],
   [null, null],
 ])("picture %s", (address, expected) => expect(safeImage(address)).toBe(expected));
+
+describe("for the editor and for saving", () => {
+  const posts = [
+    "<h1>a</h1><h3>b</h3><p></p><div><br></div><blockquote>c</blockquote>",
+    '<table><tr><td onclick="x()">1</td></tr></table><p><a href="https://a.example/">l</a></p>',
+    `<p style="color:red">a<img src="${PNG}" alt="A" onerror="x()"><script>x()</script></p>`,
+  ];
+  test.each(posts)("readers see the same afterwards: %s", (post) => {
+    expect(cleanPost(cleanForEditor(post))).toBe(cleanPost(post));
+    expect(cleanPost(cleanForSaving(post))).toBe(cleanPost(post));
+    expect(cleanForSaving(cleanForSaving(post))).toBe(cleanForSaving(post));
+    // The page's own h1 is the title, so only cleanPost turns the others into h2.
+    expectSafe(cleanForSaving(post).replaceAll("h1>", "h2>"));
+    expectSafe(cleanForEditor(post));
+  });
+
+  test("a badly nested post keeps its words and stays in its box", () => {
+    const post = "<table><tr><table><tr><td>x</td></tr></table></tr></table></div></div>end";
+    for (const html of [cleanForSaving(post), cleanForEditor(post)]) {
+      expectInside(html);
+      expect(plainText(html)).toBe("x end");
+    }
+  });
+
+  test("addresses that only live in one browser are never saved", () => {
+    expect(cleanForSaving('<p>a<img src="blob:https://x.example/1"><img src="file:///a.png"></p>')).toBe(
+      "<p>a</p>",
+    );
+  });
+
+  test("counts letters like the database", () => {
+    expect(plainText('<p>a <b>b</b>c</p><p>1 &lt; 2 &amp;amp;&nbsp;x</p><img src="/a>b">')).toBe(
+      "a bc 1 < 2 &amp; x",
+    );
+  });
+});

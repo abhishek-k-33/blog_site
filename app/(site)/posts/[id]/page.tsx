@@ -5,17 +5,22 @@ import { cache, Suspense } from "react";
 import { Avatar } from "@/components/avatar";
 import { Comments } from "@/components/comments";
 import { MayFail } from "@/components/did-not-load";
+import { DeletePost } from "@/components/delete-post";
 import { Icon } from "@/components/icon";
+import { LinkDots } from "@/components/link-dots";
 import { Bars, LoadingSheets } from "@/components/loading-sheets";
+import { Message } from "@/components/message";
 import { PostCard } from "@/components/post-card";
+import { isOnOneLine, PostSheet } from "@/components/post-sheet";
 import { ShareButton } from "@/components/share-button";
 import { ShortTime } from "@/components/short-time";
 import { getViewer } from "@/lib/auth/viewer";
-import { idParam, tagPath } from "@/lib/params";
-import { isBigLine, isOneLine, readingMinutes } from "@/lib/posts/card";
-import { cleanPost, isOnlyWords, safeImage } from "@/lib/posts/html";
+import { idParam } from "@/lib/params";
+import { readingMinutes } from "@/lib/posts/card";
+import { hasWaitingChanges } from "@/lib/posts/own";
 import { readCounts, readMore, readPost, type Post } from "@/lib/posts/read";
 import { postPreview } from "@/lib/preview";
+import { supabaseForRequest } from "@/lib/supabase/client";
 
 /** The same "not found" for a wrong address, a missing post and one this visitor may not see. */
 const findPost = cache(async (param: string): Promise<Post> => {
@@ -31,14 +36,17 @@ export async function generateMetadata({ params }: PageProps<"/posts/[id]">): Pr
   return postPreview(await findPost((await params).id));
 }
 
-export default async function PostPage({ params }: PageProps<"/posts/[id]">) {
+export default async function PostPage({ params, searchParams }: PageProps<"/posts/[id]">) {
   const post = await findPost((await params).id);
-  const [viewer, counts] = await Promise.all([getViewer(), readCounts(post.id)]);
-  const own = viewer?.id === post.ownerId;
+  const { news } = await searchParams;
+  const [viewer, counts, supabase] = await Promise.all([
+    getViewer(),
+    readCounts(post.id),
+    supabaseForRequest(),
+  ]);
+  const own = viewer !== null && viewer.id === post.ownerId;
 
-  const html = cleanPost(post.content);
-  const cover = safeImage(post.cover?.url);
-  const oneLine = isOneLine(post.textLength) && !cover && isOnlyWords(html);
+  const waiting = own && supabase !== null && (await hasWaitingChanges(supabase, post.id));
   const url = `/posts/${post.id}`;
 
   return (
@@ -55,38 +63,39 @@ export default async function PostPage({ params }: PageProps<"/posts/[id]">) {
           )}
           <span className="by-when">
             <ShortTime value={post.publishedAt} />
-            {!oneLine && `, ${readingMinutes(post.wordCount, post.textLength)} min`}
+            {!isOnOneLine(post) && `, ${readingMinutes(post.wordCount, post.textLength)} min`}
           </span>
+          {own && !viewer?.pausedReason && (
+            <div className="mine">
+              <Link className="btn" href={`/edit/${post.id}`}>
+                Edit
+                <LinkDots />
+              </Link>
+              <DeletePost
+                userId={viewer!.id}
+                id={post.id}
+                title={post.title}
+                draft={post.seenBy === "draft"}
+                comments={counts.comments}
+              />
+            </div>
+          )}
         </div>
 
         <div className="min-w-0">
-          <OnlySome post={post} own={own} />
-          {oneLine ? (
-            <article className="sheet article one">
-              {html ? (
-                <>
-                  <h1>{post.title}</h1>
-                  <div
-                    className={`one-words ${isBigLine(post.textLength) ? "one-big" : ""}`}
-                    dangerouslySetInnerHTML={{ __html: html }}
-                  />
-                </>
-              ) : (
-                <h1 className="one-words one-big">{post.title}</h1>
-              )}
-              <Tags names={post.tags} />
-            </article>
-          ) : (
-            <article className="sheet article">
-              <Tags names={post.tags} />
-              <h1 className={[...post.title].length > 70 ? "long-title" : undefined}>{post.title}</h1>
-              {cover && (
-                // eslint-disable-next-line @next/next/no-img-element -- any https address, and no inline styles
-                <img className="cover" src={cover} alt={post.cover?.alt ?? ""} referrerPolicy="no-referrer" />
-              )}
-              <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
-            </article>
+          {own && news === "published" && (
+            <div className="mb-6">
+              <Message>Your changes are public now.</Message>
+            </div>
           )}
+          <OnlySome post={post} own={own} />
+          {waiting && (
+            <section className="sheet notice" aria-label="Waiting changes">
+              <p className="font-semibold">You have changes that are not public yet.</p>
+              <p className="mt-1">Readers see the post below. Use Edit to go on, or to publish.</p>
+            </section>
+          )}
+          <PostSheet post={post} />
         </div>
 
         <ul className="acts">
@@ -157,21 +166,6 @@ function OnlySome({ post, own }: { post: Post; own: boolean }) {
         <p className="mt-1 wrap-anywhere">Reason: {post.hiddenReason}</p>
       )}
     </section>
-  );
-}
-
-function Tags({ names }: { names: string[] }) {
-  if (names.length === 0) return null;
-  return (
-    <ul className="tags" aria-label="Tags">
-      {names.map((name) => (
-        <li key={name}>
-          <Link href={tagPath(name)}>
-            <span className="link">{name}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
   );
 }
 

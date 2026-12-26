@@ -17,6 +17,8 @@ const states: Record<"out" | "unconfirmed" | "unnamed" | "reset" | "in" | "mossy
 /** A post from e2e/sample.sql. */
 const post = (n: number) => `/posts/b0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
+const edit = (n: number) => post(n).replace("posts", "edit");
+
 const PAGES: { path: string; as: keyof typeof states; status?: number }[] = [
   { path: "/", as: "out" },
   { path: "/", as: "in" },
@@ -30,6 +32,13 @@ const PAGES: { path: string; as: keyof typeof states; status?: number }[] = [
   { path: "/me", as: "unnamed" },
   { path: "/write", as: "in" },
   { path: "/me", as: "mossy" },
+  { path: "/me/drafts", as: "mossy" },
+  { path: "/me/drafts", as: "in" }, // none yet, with Mero
+  { path: edit(14), as: "mossy" }, // public, with waiting changes
+  { path: edit(23), as: "mossy" }, // a draft with a picture
+  { path: `${edit(14)}/preview`, as: "mossy" },
+  { path: `${post(8)}/published`, as: "mossy" },
+  { path: post(14), as: "mossy" }, // your own, with Edit and Delete
   { path: "/search", as: "out" },
   { path: "/search?q=door", as: "out" },
   { path: "/search?q=paper+boats", as: "out" },
@@ -121,6 +130,10 @@ for (const { path: address, as, status = 200 } of PAGES) {
         const response = await page.goto(address);
         expect(response?.status()).toBe(status);
         expect(new URL(page.url()).pathname).toBe(new URL(address, page.url()).pathname);
+
+        if (/^\/(write|edit\/[^/]+$)/.test(address)) {
+          await expect(page.getByRole("textbox", { name: "Your post" })).toBeEditable();
+        }
 
         const where = `${colorScheme} at ${width}`;
         const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

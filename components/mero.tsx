@@ -1,10 +1,12 @@
 import curious from "@/assets/mero/curious.webp";
 import hello from "@/assets/mero/hello.webp";
+import peek from "@/assets/mero/peek.webp";
 import sit from "@/assets/mero/sit.webp";
 import sleeping from "@/assets/mero/sleeping.webp";
 import surprised from "@/assets/mero/surprised.webp";
+import tada from "@/assets/mero/tada.webp";
 
-const POSES = { curious, hello, sit, sleeping, surprised };
+const POSES = { curious, hello, peek, sit, sleeping, surprised, tada };
 export type Pose = keyof typeof POSES;
 
 /**
@@ -22,8 +24,8 @@ export function Mero({ pose, alt = "" }: { pose: Pose; alt?: string }) {
       height={height}
       alt={alt}
       // Next.js sends the "page not found" page along with every page. Lazy keeps its
-      // picture from being downloaded each time.
-      loading={pose === "surprised" ? "lazy" : "eager"}
+      // picture from being downloaded each time. The same for the box that asks before deleting.
+      loading={pose === "surprised" || pose === "peek" ? "lazy" : "eager"}
     />
   );
 }

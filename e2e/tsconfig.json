@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../*"],
+      "server-only": ["../test/server-only-stub.ts"]
+    }
+  },
+  "include": ["../next-env.d.ts", "**/*.ts"]
+}

@@ -39,6 +39,8 @@ Nothing here has been run on the live project yet.
 | `admin_log` | Every admin action. Lines can be added, never changed |
 | `site_settings` | One row: sign-ups open, comments open, notice |
 
+Pictures are files in Supabase Storage, in the bucket `post-pictures`, as `<post id>/<random name>`. The site shows them at `/pictures/...`, so posts never hold the address of the Supabase project. Limits: 50 for each post, 1000 for each person.
+
 Things to remember when building the site:
 
 - Save with `save_post()`, not by writing to `posts`. It answers null when the post was saved somewhere else in the meantime. Then nothing was written, and the person must be asked.
@@ -68,7 +70,8 @@ Only the owner does this, and only when we get there.
        insert into blog.admins (user_id) values ('<your user id>');
 
    Never put the real id in this repository.
-6. Check that signing up on the old site still works.
+6. Dashboard, Storage: check that the bucket `post-pictures` is there, is public, has a limit of 4 MB and allows only JPEG, PNG, WebP and GIF. The migration makes it. Then write a test draft, add a picture and delete the draft: the picture must be gone from the bucket too.
+7. Check that signing up on the old site still works.
 
 ### If something goes wrong
 

@@ -49,6 +49,7 @@ const cardSchema = z
     hidden_at: z.string().nullable(),
     owner,
     post_tags: tagList,
+    post_edits: z.object({ post_id: z.string() }).nullish(),
   })
   .transform((row) => ({
     id: row.id,
@@ -62,6 +63,8 @@ const cardSchema = z
     tags: row.post_tags,
     /** Why only a few people see it: shown on the card, so nobody thinks it is public. */
     limited: row.hidden_at ? ("Hidden" as const) : row.owner?.is_private ? ("Private" as const) : null,
+    /** Only ever true on your own page. */
+    waiting: Boolean(row.post_edits),
   }));
 export type Card = z.output<typeof cardSchema>;
 
@@ -74,22 +77,24 @@ type Page = { posts: Card[]; next: Cursor | null };
 type FeedOptions = {
   tagId?: number;
   ownerId?: string;
-  /** Your own page also lists posts that the admin hid. */
-  withHidden?: boolean;
+  /** Your own page also lists posts that the admin hid, and marks those with waiting changes. */
+  yours?: boolean;
   after?: Cursor | null;
   size?: number;
 };
 
 /** Published posts, newest first. */
-export async function readFeed({ tagId, ownerId, withHidden, after, size = PAGE_SIZE }: FeedOptions) {
+export async function readFeed({ tagId, ownerId, yours, after, size = PAGE_SIZE }: FeedOptions) {
   const supabase = await client();
   const list = () => {
+    // Only the author may ask for post_edits. For others the database refuses the whole list.
+    const columns = yours ? `${CARD}, post_edits(post_id)` : CARD;
     let query = supabase
       .from("posts")
       // The second look at post_tags only filters; the first one still lists every tag.
-      .select(tagId === undefined ? CARD : `${CARD}, wanted:post_tags!inner(tag_id)`)
+      .select(tagId === undefined ? columns : `${columns}, wanted:post_tags!inner(tag_id)`)
       .eq("status", "published");
-    if (!withHidden) query = query.is("hidden_at", null);
+    if (!yours) query = query.is("hidden_at", null);
     if (tagId !== undefined) query = query.eq("wanted.tag_id", tagId);
     if (ownerId) query = query.eq("owner_id", ownerId);
     return query;
@@ -116,6 +121,40 @@ export async function readFeed({ tagId, ownerId, withHidden, after, size = PAGE_
     posts,
     next: found.length > size && last ? { publishedAt: last.publishedAt, id: last.id } : null,
   } satisfies Page;
+}
+
+const draftSchema = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    preview: z.string(),
+    text_length: z.number(),
+    updated_at: z.string(),
+  })
+  .transform((row) => ({
+    id: row.id,
+    title: row.title,
+    preview: row.preview,
+    textLength: row.text_length,
+    editedAt: row.updated_at,
+  }));
+export type DraftCard = z.output<typeof draftSchema>;
+
+/** Your own drafts, the last one you worked on first. */
+export async function readDrafts(ownerId: string, page: number) {
+  const from = (page - 1) * PAGE_SIZE;
+  const answer = await (
+    await client()
+  )
+    .from("posts")
+    .select("id, title, preview, text_length, updated_at")
+    .eq("owner_id", ownerId)
+    .eq("status", "draft")
+    .order("updated_at", { ascending: false })
+    .order("id")
+    .range(from, from + PAGE_SIZE);
+  const found = read("your drafts", z.array(draftSchema), answer);
+  return { drafts: found.slice(0, PAGE_SIZE), more: found.length > PAGE_SIZE };
 }
 
 /** Three other posts: the ones written before this one, then the newest. */

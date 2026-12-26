@@ -11,6 +11,7 @@
   --muted: #514d4b;
   --line: #1e1813;
   --rule: #c3cfdc;
+  --flap: #cbd7e4;
   --shade: #b9c7d6;
   --comment-rule: #b9c7d6;
   --error: #a3271e;
@@ -36,6 +37,7 @@
     --muted: #b4c1e0;
     --line: #b4c1e0;
     --rule: #3a497a;
+    --flap: #3a497a;
     --shade: #0c1326;
     --comment-rule: #3a497a;
     --error: #ff9e8c;

@@ -33,6 +33,7 @@ export function PostCard({ post, index, variant = "feed", tag = post.tags[0] }: 
       {post.limited && !(variant === "person" && post.limited === "Private") && (
         <span className="font-semibold text-text">{post.limited}</span>
       )}
+      {post.waiting && <span className="font-semibold text-text">Changes not public yet</span>}
       <LinkDots />
     </div>
   );
