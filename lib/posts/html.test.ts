@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { parseFragment, type DefaultTreeAdapterTypes as Tree } from "parse5";
 import { cleanPost, isOnlyWords, safeImage, safeLink } from "./html";
 
 const PNG =
@@ -16,6 +17,14 @@ const ATTRIBUTES: Record<string, string[]> = {
   blockquote: ["class"],
 };
 
+/** Read as a browser does: is the page's own box, a div, still open where the page closes it? */
+function expectInside(html: string) {
+  const box = parseFragment(`<div>${html}<hr id="end"></div>`).childNodes;
+  expect(box, html).toHaveLength(1);
+  const last = (box[0] as Tree.Element).childNodes.at(-1) as Tree.Element;
+  expect(last.attrs?.[0]?.value, html).toBe("end");
+}
+
 /** Reads the result strictly: anything that is not a well-formed tag from our list is a failure. */
 function expectSafe(html: string) {
   const rest = html.replace(/<\/?([a-z0-9]+)((?: [a-z-]+="[^"<>]*")*)(?: \/)?>/g, (_, tag, attributes) => {
@@ -30,9 +39,16 @@ function expectSafe(html: string) {
     return "";
   });
   expect(rest, html).not.toMatch(/[<>]/);
+  expectInside(html);
 }
 
 const ATTACKS = [
+  "<li><div><li>x</li></div></li>OUT",
+  "<li><div><li>x</li></div></li>".repeat(4) + "OUT",
+  "<table><table><tr><td>x</td></tr></table></table>OUT",
+  "<table><div><table><tr><td>x</td></tr></table></div></table>OUT",
+  "<a href=/x><div><a href=/y>x</a></div></a>OUT",
+  "</div></section></main>OUT",
   "<script>alert(1)</script>",
   "<ScRiPt src=https://evil.example/x.js></sCrIpT>",
   "<scr<script>ipt>alert(1)</scr</script>ipt>",
@@ -128,7 +144,7 @@ describe("attacks", () => {
 describe("what stays", () => {
   test("normal writing", () => {
     const html =
-      "<p>One <strong>two</strong> <em>three</em><br />four</p><ul><li>five</li></ul><pre><code>a &lt; b</code></pre><hr />";
+      "<p>One <strong>two</strong> <em>three</em><br>four</p><ul><li>five</li></ul><pre><code>a &lt; b</code></pre><hr>";
     expect(cleanPost(html)).toBe(html);
   });
 
@@ -146,7 +162,7 @@ describe("what stays", () => {
 
   test("pictures are lazy, tell nobody where they are shown, and keep their alt text", () => {
     expect(cleanPost('<img src="http://a.example/b.jpg" alt="A cat" class="x" width="9">')).toBe(
-      '<img src="https://a.example/b.jpg" alt="A cat" loading="lazy" decoding="async" referrerpolicy="no-referrer" />',
+      '<img src="https://a.example/b.jpg" alt="A cat" loading="lazy" decoding="async" referrerpolicy="no-referrer">',
     );
     expect(cleanPost('<img src="/b.jpg">')).toContain('alt=""');
   });

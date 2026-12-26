@@ -1,4 +1,5 @@
 import "server-only";
+import { parseFragment, serialize } from "parse5";
 import sanitizeHtml from "sanitize-html";
 
 /**
@@ -100,11 +101,26 @@ function shiftHeadings(html: string): string {
 /** Old editors left empty lines and empty boxes, also where a cover marker was. */
 function dropEmpty(html: string): string {
   for (let i = 0; i < 4; i++) {
-    const next = html.replace(/<(p|div|figure|figcaption|blockquote|h[1-6])>(?:\s|<br \/>)*<\/\1>/g, "");
+    const next = html.replace(/<(p|div|figure|figcaption|blockquote|h[1-6])>(?:\s|<br(?: \/)?>)*<\/\1>/g, "");
     if (next === html) break;
     html = next;
   }
   return html;
+}
+
+/**
+ * Writes the HTML the way a browser builds it. Balanced tags are not enough: a table straight
+ * inside a table makes the browser close boxes early, and the closing tags left over would
+ * then close the page's own boxes, so the rest of the post lands outside its sheet. One round
+ * can cause a new one, so it repeats until nothing changes. Null if that never happens.
+ */
+function asBrowsersReadIt(html: string): string | null {
+  for (let i = 0; i < 10; i++) {
+    const next = serialize(parseFragment(html));
+    if (next === html) return html;
+    html = next;
+  }
+  return null;
 }
 
 /*
@@ -113,7 +129,7 @@ function dropEmpty(html: string): string {
  * added here are ours; none can come from a post.
  */
 export function cleanPost(content: string): string {
-  return shiftHeadings(dropEmpty(sanitizeHtml(content, options)))
+  const html = shiftHeadings(dropEmpty(sanitizeHtml(content, options)))
     .replace(/<blockquote>([^]*?)<\/blockquote>/g, (whole, inside: string) =>
       !inside.includes("<blockquote>") && inside.replace(/<[^>]*>/g, "").length <= 160
         ? `<blockquote class="pull">${inside}</blockquote>`
@@ -122,6 +138,7 @@ export function cleanPost(content: string): string {
     .replaceAll("<table>", '<div class="table-box" role="region" aria-label="Table" tabindex="0"><table>')
     .replaceAll("</table>", "</table></div>")
     .trim();
+  return asBrowsersReadIt(html) ?? sanitizeHtml(content, { allowedTags: [], nonTextTags: DROP_WITH_CONTENT });
 }
 
 /** Only words: no pictures, lists, headings, quotes, code or tables. Such a post may be set in big type. */

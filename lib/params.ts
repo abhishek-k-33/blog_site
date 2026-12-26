@@ -49,13 +49,11 @@ export const pageParam = (value: Param) => page.safeParse(first(value)).data ?? 
 
 /**
  * Where the next page of a list starts: the time and id of the last post shown. The time
- * keeps its microseconds as text, because a JavaScript date would round them off.
+ * keeps its microseconds as text, because a JavaScript date would round them off. Always
+ * in UTC with a Z: other time zones could be ones that Postgres refuses.
  */
 export type Cursor = { publishedAt: string; id: string };
-const cursor = z.tuple([
-  z.iso.datetime({ offset: true }).refine((time) => /^(19[7-9]|20|21)\d/.test(time)),
-  guid,
-]);
+const cursor = z.tuple([z.iso.datetime().refine((time) => /^(19[7-9]|20|21)\d/.test(time)), guid]);
 
 export function cursorParam(value: Param): Cursor | null {
   const parts = (first(value) ?? "").split("_");

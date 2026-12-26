@@ -339,6 +339,19 @@ test("a hostile post does nothing", async ({ page }) => {
   sql(`delete from blog.posts where id = '${id}'`);
 });
 
+test("a badly nested post stays on its own sheet", async ({ page }) => {
+  const problems = watch(page);
+  const nested =
+    "<table><table><tr><td>x</td></tr></table></table>" + "<li><div><li>x</li></div></li>".repeat(4);
+  const address = addPost({ title: "Boxes", content: `<h2>Start</h2>${nested}<p>The very end</p>` });
+  await page.goto(address);
+  await expect(page.locator(".prose").getByText("The very end")).toBeVisible();
+  await expect(page.locator(".reading > .acts")).toBeVisible();
+  await expect(page.locator(".reading > .talk")).toBeVisible();
+  expect(problems).toEqual([]);
+  sql(`delete from blog.posts where id = '${address.split("/")[2]}'`);
+});
+
 test("big type is only for posts that are just words", async ({ page }) => {
   await page.goto(ONE_LINE);
   await expect(page.locator(".one-big")).toHaveText("New notebook. Same me, better pens.");
@@ -440,10 +453,15 @@ test("when the database fails, the page says so, and Try again works", async ({ 
   await expect(page.getByText("Drafts, yes please.")).toBeVisible();
 });
 
-test("a picture in a post cannot sign anybody in or out", async ({ request }) => {
+test("a picture or link in a post cannot sign anybody in or out", async ({ request }) => {
   const address = "/auth/callback?token_hash=x&type=signup";
-  const asked = (dest: string) =>
-    request.get(address, { headers: { "sec-fetch-dest": dest }, maxRedirects: 0 });
-  expect((await asked("image")).status()).toBe(403);
-  expect((await asked("document")).status()).toBe(307);
+  const asked = async (dest: string, site: string) => {
+    const headers = { "sec-fetch-dest": dest, "sec-fetch-site": site };
+    return (await request.get(address, { headers, maxRedirects: 0 })).status();
+  };
+  expect(await asked("image", "same-origin")).toBe(403);
+  expect(await asked("image", "cross-site")).toBe(403);
+  expect(await asked("document", "same-origin")).toBe(403);
+  expect(await asked("document", "cross-site")).toBe(307);
+  expect(await asked("document", "none")).toBe(307);
 });

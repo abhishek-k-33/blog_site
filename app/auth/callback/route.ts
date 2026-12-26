@@ -15,8 +15,12 @@ const EMAIL_LINKS = ["signup", "email", "recovery", "magiclink", "invite", "emai
 export async function GET(request: NextRequest) {
   // Only a visit may sign somebody in. Without this, a picture in a post could point here
   // with a stranger's login link and quietly switch every reader to the stranger's account.
+  // A link inside a post could do the same after a click. Real ones come from an email or Google.
   const destination = request.headers.get("sec-fetch-dest");
-  if (destination && destination !== "document") return new Response("Not allowed", { status: 403 });
+  const fromOwnPage = request.headers.get("sec-fetch-site") === "same-origin";
+  if (fromOwnPage || (destination && destination !== "document")) {
+    return new Response("Not allowed", { status: 403 });
+  }
 
   const query = request.nextUrl.searchParams;
   const supabase = await supabaseForRequest();

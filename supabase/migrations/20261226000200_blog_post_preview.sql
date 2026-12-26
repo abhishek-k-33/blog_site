@@ -16,21 +16,39 @@ comment on column blog.posts.preview is
   'Start of the content as plain text, set by a trigger. Still user text: show it as text, never as HTML.';
 
 -- Not a sanitiser: the result is plain text and may contain "<" again.
--- The tag pattern stops at the next "<", so hostile input cannot make it slow.
+-- Old content can hold an author's email in a comment, also in one that never closes,
+-- so comments go first. The tag patterns stop at the next "<", so hostile input cannot
+-- make them slow.
 create function blog_private.html_to_text(p_html text)
 returns text
-language sql immutable
+language plpgsql immutable
 set search_path = ''
 as $$
-  select btrim(regexp_replace(
-    replace(replace(replace(replace(replace(replace(replace(
-      regexp_replace(
-        regexp_replace(
-          left(regexp_replace(p_html, 'data:image/[^"''\s>]*', '', 'g'), 1000000),
-          '</?(?:a|b|i|u|s|strong|em|span|code|mark|small|del|ins|strike)(?:\s[^<>]*)?>', '', 'gi'),
-        '<[!/a-z][^<>]*>', ' ', 'gi'),
-      '&nbsp;', ' '), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&#39;', ''''), '&#039;', ''''), '&amp;', '&'),
-    '[[:space:]\u00a0]+', ' ', 'g'))
+declare
+  -- The rest of a tag. A ">" inside quotes does not end it.
+  c_rest constant text := '(?:"[^"<]*"|''[^''<]*''|[^<>"''])*>';
+  c_inline constant text := '</?(?:a|b|i|u|s|strong|em|span|code|mark|small|del|ins|strike)';
+  v text := left(regexp_replace(p_html, 'data:image/[^"''\s>]*', '', 'g'), 1000000);
+  v_sign text[];
+begin
+  v := regexp_replace(v, '<!--.*?(?:-->|$)', ' ', 'g');
+  v := regexp_replace(v, '<script\M.*?(?:</script\s*>|$)', ' ', 'gi');
+  v := regexp_replace(v, '<style\M.*?(?:</style\s*>|$)', ' ', 'gi');
+  v := regexp_replace(v, c_inline || '(?:\s' || c_rest || '|>)', '', 'gi');
+  v := regexp_replace(v, '<[!/a-z]' || c_rest, ' ', 'gi');
+  v := regexp_replace(v, '<[!/a-z][^<>]*>', ' ', 'gi'); -- tags with a quote that never closes
+
+  -- "&amp;" last, so that "&amp;lt;" becomes "&lt;" and not "<".
+  foreach v_sign slice 1 in array array[
+    ['nbsp', ' '], ['lt', '<'], ['gt', '>'], ['quot', '"'], ['apos', ''''],
+    ['#39', ''''], ['#039', ''''], ['#x27', ''''], ['#34', '"'], ['#x2F', '/'], ['#47', '/'],
+    ['#160', ' '], ['#xa0', ' '], ['lsquo', '‘'], ['rsquo', '’'], ['ldquo', '“'], ['rdquo', '”'],
+    ['ndash', '–'], ['mdash', '—'], ['hellip', '…'], ['amp', '&']
+  ] loop
+    v := replace(v, '&' || v_sign[1] || ';', v_sign[2]);
+  end loop;
+  return btrim(regexp_replace(v, '[[:space:]\u00a0]+', ' ', 'g'));
+end;
 $$;
 
 create function blog_private.set_post_preview()
