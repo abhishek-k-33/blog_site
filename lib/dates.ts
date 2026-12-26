@@ -7,3 +7,9 @@ export function shortDate(value: string, now = new Date()): string {
   const day = `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
   return date.getUTCFullYear() === now.getUTCFullYear() ? day : `${day} ${date.getUTCFullYear()}`;
 }
+
+/** "Edited today" or "Edited 9 Dec", for drafts. */
+export const editedDate = (value: string, now = new Date()): string => {
+  const day = shortDate(value, now);
+  return `Edited ${day === shortDate(now.toISOString(), now) ? "today" : day}`;
+};

@@ -41,6 +41,16 @@ a.by-name:hover {
   color: var(--muted);
 }
 
+/* On your own post: Edit and Delete */
+.mine {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.mine .btn {
+  padding: 0 14px;
+}
+
 /* Claps, comments, share */
 .acts {
   display: flex;
@@ -344,6 +354,13 @@ button.act:hover {
   }
   .by-when {
     align-self: start;
+  }
+  .by:has(.mine) {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+  }
+  .mine {
+    grid-area: 1 / 3 / 3 / 4;
+    margin: 0;
   }
   .acts {
     flex-flow: row wrap;

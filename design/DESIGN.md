@@ -179,7 +179,7 @@ Notes put the small title above the big words. Under a post, the "More to read" 
 **Sign in.** Amber sheet with Mero waving, form sheet beside it. "Just read" in the header lets people skip it.
 
 **Write.** One editor for new and existing posts. Toolbar (bold, italic, heading, list, quote, link, picture) above a 760px sheet; tags and cover image at the side, or below on narrower screens.
-- Words start at `--t7` and step down as the post grows: `--t5` past 60 characters, `--t3` past 140. The published post page uses the same steps. Change size only when typing pauses, so words do not jump.
+- One calm size while writing: title at `--t5`, words at `--t3`, however short the post is. The big sizes for short posts are only on the published page and in the preview.
 - Status says "Saving", "Draft saved" or "Not saved. Try again."
 - Existing post: the strong button says "Publish changes", and the status says "Changes saved, not public yet".
 - Cover image is optional. When added, the dashed box shows the picture with Change and Remove, and asks for a short description.

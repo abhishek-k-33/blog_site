@@ -20,6 +20,7 @@
 @import "./styles/pages.css" layer(components);
 @import "./styles/desk.css" layer(components);
 @import "./styles/post.css" layer(components);
+@import "./styles/write.css" layer(components);
 
 @layer base {
   html {
@@ -46,6 +47,10 @@
     outline: 3px solid var(--focus);
     outline-offset: 3px;
     border-radius: 6px;
+  }
+  /* The focus was put here for screen readers. Nobody can press a headline. */
+  h1[tabindex="-1"]:focus-visible {
+    outline: none;
   }
   button:not(:disabled) {
     cursor: pointer;

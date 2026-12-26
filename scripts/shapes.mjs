@@ -18,6 +18,9 @@ const themed = {
   "field-error": "field-error",
   off: "off",
   line: "line",
+  drop: "drop",
+  danger: "danger",
+  "danger-hover": "danger-hover",
 };
 const same = { amber: "sheet-amber", strong: "strong", "strong-hover": "strong-hover", marker: "marker" };
 

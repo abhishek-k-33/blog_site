@@ -101,7 +101,7 @@
   align-self: center;
   padding: 48px 0 52px;
 }
-.stage h1 {
+.stage :is(h1, h2) {
   margin-bottom: 16px;
   font-size: var(--t7);
   line-height: 1.02;
@@ -118,6 +118,31 @@
   translate: 0 calc(3.2% - 3px);
 }
 
+/* A new post is out: the paper bird leaves at the top right */
+.stage-out {
+  padding-right: 200px;
+}
+.fly {
+  position: absolute;
+  top: -46px;
+  right: -4px;
+  width: 190px;
+  height: 120px;
+  fill: #fcfdfe;
+  stroke: var(--on-amber);
+  stroke-width: 4.5;
+  stroke-linejoin: round;
+}
+.fly-trail {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 12;
+}
+.fly-wing {
+  fill: #cbd7e4;
+}
+
 @media (max-width: 1219px) {
   .hello,
   .stage {
@@ -130,7 +155,7 @@
 @media (max-width: 900px) {
   .hello h1,
   .door-mero h1,
-  .stage h1 {
+  .stage :is(h1, h2) {
     font-size: var(--t6);
     line-height: 1.08;
   }
@@ -156,6 +181,15 @@
   }
   .stage img {
     height: 260px;
+  }
+  .stage-out {
+    padding-right: 72px;
+  }
+  .fly {
+    top: -54px;
+    right: -10px;
+    width: 150px;
+    height: 95px;
   }
 }
 @media (max-width: 600px) {
@@ -206,10 +240,13 @@
     margin-top: 48px;
     padding: 0 24px;
   }
+  .stage-out {
+    margin-top: 72px;
+  }
   .stage > div {
     padding: 28px 0 20px;
   }
-  .stage h1 {
+  .stage :is(h1, h2) {
     font-size: var(--t7);
   }
   .stage img {

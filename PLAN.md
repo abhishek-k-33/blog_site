@@ -1,6 +1,6 @@
 # miniblogs v2: plan
 
-Status: M0 to M3 done. M4 is built and in review. Testing happens on localhost until launch.
+Status: M0 to M4 done. M5 is built and waits for review. Testing happens on localhost until launch.
 
 ## Goal
 
@@ -90,8 +90,8 @@ Posts copied without a known owner have an empty owner. They show normally, nobo
 | M1 | Design | Main screens drawn; look approved |
 | M2 | Database: tables, rules, tests | Done: merged, tests pass. Not yet on a real Supabase project |
 | M3 | New app, automatic checks, login | Sign up, log in, reset password and log out work on localhost (done, merged). Google and real emails are tested just before launch |
-| M4 | Reading: home, posts, tags, search, profiles, link previews | Built, in review: a signed-out visitor can use it all on phone and desktop, on localhost with sample posts. Claps and comments are shown, but not yet to be changed (M6) |
-| M5 | Writing: one editor, drafts, autosave, images | Draft to published to edited to deleted, without losing text |
+| M4 | Reading: home, posts, tags, search, profiles, link previews | Done, merged: a signed-out visitor can use it all on phone and desktop, on localhost with sample posts. Claps and comments are shown, but not yet to be changed (M6) |
+| M5 | Writing: one editor, drafts, autosave, images | Built, waits for review: draft to published to edited to deleted works on phone and desktop, on localhost, without losing text |
 | M6 | Claps, comments, follows, bookmarks, reports | Each works with two test users; two actions at once lose nothing |
 | M7 | Settings, privacy, export, account deletion | Deleting an account removes its login, posts and images, after a clear warning |
 | M8 | Admin tab | Every section works for the owner; a normal user gets "page not found" and the database refuses the action |

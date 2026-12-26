@@ -1,0 +1,495 @@
+/* The editor, and the boxes and pages around it: design/DESIGN.md, parts 6, 7 and 10. */
+
+.studio {
+  display: grid;
+  grid-template-columns: 760px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+  margin-block: 24px 72px;
+}
+.studio-status {
+  font-size: var(--t1);
+  line-height: 1.3;
+  color: var(--muted);
+  text-align: right;
+}
+.studio-status .link {
+  margin-left: 6px;
+  color: var(--text);
+}
+
+/* Toolbar and notices stay in view while a long post scrolls. The desk hides the words behind them. */
+.studio-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -8px 8px;
+  padding: 4px 8px 0;
+  background: var(--desk);
+}
+.tools {
+  display: flex;
+  gap: 2px;
+}
+.tool {
+  font: 700 var(--t3) / 1 var(--font-display);
+}
+.tool[aria-pressed="true"],
+.tool[aria-expanded="true"] {
+  background: var(--i-marker) 50% calc(100% - 3px) / 26px 8px no-repeat;
+}
+.tool:hover:not([aria-disabled]) {
+  background-color: var(--paper);
+}
+.tool[aria-disabled] {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.studio-notice {
+  margin-bottom: 12px;
+  padding: 20px 44px 24px 28px;
+}
+.studio-notice h2 {
+  margin-bottom: 6px;
+  font-size: var(--t3);
+}
+.studio-notice > div {
+  overflow-wrap: anywhere;
+}
+.studio-notice .pair {
+  margin-top: 14px;
+}
+.studio-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  font-weight: 600;
+}
+.studio-line .link {
+  min-width: 44px;
+  min-height: 32px;
+}
+.studio-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px 12px;
+  padding: 6px 0 10px;
+}
+.studio-field label,
+.studio-field p {
+  grid-column: 1 / -1;
+}
+.studio-field label {
+  font-weight: 600;
+}
+.studio-field p {
+  font-size: var(--t1);
+  color: var(--muted);
+}
+.studio-field p[role="alert"] {
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--error);
+}
+
+/* The sheet */
+.draft {
+  display: flex;
+  flex-direction: column;
+  min-height: 560px;
+  padding: 48px 72px 72px;
+}
+/* The field grows with its words: an invisible copy of them sets the height. */
+.draft-title {
+  display: grid;
+  margin-bottom: 24px;
+  font: 700 var(--t5) / 1.15 var(--font-display);
+  letter-spacing: -0.01em;
+}
+.draft-title > textarea,
+.draft-title::after {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 0;
+  overflow: hidden;
+  font: inherit;
+  letter-spacing: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  resize: none;
+}
+.draft-title::after {
+  content: attr(data-text) " ";
+  visibility: hidden;
+}
+.draft-title > textarea:focus-visible,
+.draft .ProseMirror:focus-visible {
+  /* The blinking cursor shows where you are, as in any text. */
+  outline: none;
+}
+.draft-title > textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.title-problem {
+  margin: -16px 0 24px;
+  font-weight: 600;
+  color: var(--error);
+}
+.draft-words {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  cursor: text;
+}
+.draft .ProseMirror {
+  position: relative;
+  flex: 1;
+  overflow-wrap: anywhere;
+  white-space: break-spaces;
+  -webkit-font-smoothing: auto;
+  font-variant-ligatures: none;
+}
+.draft-words[data-empty]::before {
+  content: "One line, or a whole page";
+  position: absolute;
+  font-size: var(--t3);
+  line-height: 1.65;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* What the editor itself needs. Tiptap would write this into the page, which our content policy forbids. */
+.ProseMirror pre {
+  white-space: pre-wrap;
+}
+.ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+.ProseMirror-separator {
+  display: inline !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+.ProseMirror img:not(.ProseMirror-separator) {
+  cursor: pointer;
+}
+.ProseMirror img.ProseMirror-selectednode {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.ProseMirror-gapcursor {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+}
+.ProseMirror-gapcursor::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  display: block;
+  width: 20px;
+  border-top: 2px solid var(--text);
+}
+.ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+.drop-line {
+  background: var(--text);
+}
+.draft :is(td, th) {
+  min-width: 3em;
+}
+
+/* Tags and cover image */
+.extras {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+  padding-top: 56px;
+}
+.extra-name {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.hint {
+  margin-top: 6px;
+  font-size: var(--t1);
+  color: var(--muted);
+}
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin-top: 4px;
+}
+.words button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.words button:hover:not(:disabled) {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.words .icon {
+  width: 16px;
+  height: 16px;
+}
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 150px;
+  border: 0 solid transparent;
+  border-image: var(--i-drop) 18 / 18px round;
+  font-weight: 600;
+}
+.drop:hover:not(:disabled, .drop-full) {
+  background: var(--paper);
+}
+.drop-full {
+  padding: 10px;
+}
+.drop-full img {
+  max-height: 260px;
+}
+
+/* The box that asks before something is gone for good */
+.ask-box {
+  position: relative;
+  width: min(520px, 100% - 32px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 210px 0 12px;
+  overflow: visible;
+  background: none;
+  color: var(--text);
+}
+.ask-box[open] {
+  position: fixed;
+}
+.ask-box::backdrop {
+  background: color-mix(in srgb, var(--shade) 82%, transparent);
+}
+html:has(.ask-box[open]) {
+  overflow: hidden;
+}
+.ask-behind {
+  position: absolute;
+  inset: 0 26px 60px;
+  filter: none;
+}
+.ask-box > img {
+  position: absolute;
+  top: 33px;
+  left: 50%;
+  z-index: 1;
+  width: 300px;
+  translate: -50% 0;
+}
+.ask {
+  padding: 44px 40px;
+}
+.ask h2 {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.ask .pair {
+  margin-top: 24px;
+}
+
+/* The author's preview says that it is one */
+.preview-bar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.preview-bar h1 {
+  font-size: var(--t4);
+}
+
+/* Published: the sheet becomes a paper bird. 1.6 seconds in all. */
+.bird-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  background: var(--desk);
+}
+.bird-frame {
+  position: absolute;
+  top: calc(50% - 100px);
+  left: calc(50% - 90px);
+  width: 180px;
+  height: 200px;
+  filter: var(--lift);
+  visibility: hidden;
+}
+.bird-sky path {
+  fill: var(--paper);
+  stroke: var(--line);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bird-sky .flap {
+  fill: var(--flap);
+}
+.bird-sky .beak {
+  fill: var(--amber);
+}
+.bird-1 {
+  animation:
+    bird-shrink 0.2s ease-out,
+    bird-show 0.2s;
+}
+.bird-2 {
+  rotate: -6deg;
+  animation: bird-show 0.24s 0.2s;
+}
+.bird-3 {
+  animation: bird-show 0.24s 0.44s;
+}
+.bird-4 {
+  animation:
+    bird-show 1s 0.68s forwards,
+    bird-away 0.7s 0.9s linear forwards;
+}
+.bird-rise {
+  height: 100%;
+  animation: bird-rise 0.7s 0.9s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+}
+.bird-rise svg {
+  position: absolute;
+  inset: 0;
+  animation: bird-flap 0.24s 0.9s step-end infinite;
+}
+.bird-rise .bird-down {
+  opacity: 0;
+  animation-name: bird-flap-down;
+}
+@keyframes bird-show {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+@keyframes bird-shrink {
+  from {
+    scale: 3.4;
+  }
+}
+@keyframes bird-away {
+  to {
+    translate: calc(50vw + 200px) 0;
+  }
+}
+@keyframes bird-rise {
+  to {
+    translate: 0 calc(-50vh - 200px);
+    rotate: -14deg;
+  }
+}
+@keyframes bird-flap {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes bird-flap-down {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 1219px) {
+  .studio {
+    grid-template-columns: minmax(0, 760px);
+    justify-content: center;
+  }
+  .extras {
+    padding-top: 0;
+  }
+}
+@media (max-width: 600px) {
+  .studio {
+    gap: 32px;
+    margin-top: 12px;
+  }
+  .top:has(.studio-status) .logo span {
+    display: none;
+  }
+  .top:has(.studio-status) .top-row {
+    gap: 8px;
+  }
+  .tools {
+    justify-content: space-between;
+  }
+  .draft {
+    min-height: 380px;
+    padding: 20px 24px 56px;
+  }
+  .studio-notice {
+    padding: 16px 24px 28px 20px;
+  }
+  .studio-notice .btn {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+  .studio-field {
+    row-gap: 12px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .studio-field .input {
+    grid-column: 1 / -1;
+  }
+  .ask-box {
+    padding-top: 158px;
+  }
+  .ask-box > img {
+    top: 22px;
+    width: 230px;
+  }
+  .ask {
+    padding: 32px 24px 44px;
+  }
+  .ask .btn {
+    width: 100%;
+  }
+  .preview-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+/* Seven buttons of 44 px need the margin of the page as well on the smallest phones. */
+@media (max-width: 350px) {
+  .tools {
+    gap: 0;
+    margin-inline: -10px;
+  }
+}
