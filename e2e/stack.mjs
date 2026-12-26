@@ -227,3 +227,8 @@ export async function startStack() {
   });
   await until("The data API", answers(`http://127.0.0.1:${PORT.rest}/`));
 }
+
+/** Invented people and posts, to look at and to test with. */
+export const SAMPLE_LOGIN = { email: "mossy@example.com", password: "soup-and-paper" };
+export const loadSample = () =>
+  void psql(readFileSync(path.join(here, "sample.sql"), "utf8"), "supabase_admin");

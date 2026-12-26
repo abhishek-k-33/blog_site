@@ -2,16 +2,20 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { linkFor, newEmail, newPerson, signUp, stack } from "./helpers";
+import { linkFor, newEmail, newPerson, signIn, signUp, stack } from "./helpers";
 
 type State = Awaited<ReturnType<BrowserContext["storageState"]>>;
-const states: Record<"out" | "unconfirmed" | "unnamed" | "reset" | "in", State | undefined> = {
+const states: Record<"out" | "unconfirmed" | "unnamed" | "reset" | "in" | "mossy", State | undefined> = {
   out: undefined,
   unconfirmed: undefined,
   unnamed: undefined,
   reset: undefined,
   in: undefined,
+  mossy: undefined,
 };
+
+/** A post from e2e/sample.sql. */
+const post = (n: number) => `/posts/b0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 const PAGES: { path: string; as: keyof typeof states; status?: number }[] = [
   { path: "/", as: "out" },
@@ -25,7 +29,19 @@ const PAGES: { path: string; as: keyof typeof states; status?: number }[] = [
   { path: "/new-password", as: "reset" },
   { path: "/me", as: "unnamed" },
   { path: "/write", as: "in" },
-  { path: "/search?q=rain", as: "out" },
+  { path: "/me", as: "mossy" },
+  { path: "/search", as: "out" },
+  { path: "/search?q=door", as: "out" },
+  { path: "/search?q=paper+boats", as: "out" },
+  { path: "/tags/Walks", as: "out" },
+  { path: "/profile/papermoth", as: "out" },
+  { path: "/profile/greyheron", as: "out" },
+  { path: post(1), as: "out" }, // long, with comments
+  { path: post(2), as: "in" }, // one line
+  { path: post(7), as: "out" }, // picture, table, code
+  { path: post(17), as: "out" }, // a word longer than the sheet
+  { path: post(19), as: "mossy" }, // hidden, seen by its author
+  { path: post(21), as: "out" }, // from the old site, with a cover
   { path: "/no-such-page", as: "in", status: 404 },
 ];
 
@@ -55,6 +71,11 @@ test.beforeAll(async ({ browser }) => {
   await visit(async (page, context) => {
     await newPerson(page);
     states.in = await context.storageState();
+  });
+  await visit(async (page, context) => {
+    await signIn(page, "mossy@example.com", "soup-and-paper");
+    await page.waitForURL("/");
+    states.mossy = await context.storageState();
   });
 });
 

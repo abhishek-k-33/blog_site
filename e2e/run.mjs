@@ -1,11 +1,21 @@
 // End-to-end tests against a real login server on this computer.
 //   pnpm test:e2e                 build, start everything, run all tests, clean up
 //   pnpm test:e2e --no-build      use the last build
-//   pnpm test:e2e --keep          start everything and leave it running (Ctrl+C stops it)
+//   pnpm test:e2e --keep          start everything with sample posts and leave it running (Ctrl+C stops it)
 //   pnpm test:e2e auth            only the files with "auth" in the name
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { APP_URL, DB_CONTAINER, engine, GATEWAY_URL, KEYS, startStack, stopContainers } from "./stack.mjs";
+import {
+  APP_URL,
+  DB_CONTAINER,
+  engine,
+  GATEWAY_URL,
+  KEYS,
+  loadSample,
+  SAMPLE_LOGIN,
+  startStack,
+  stopContainers,
+} from "./stack.mjs";
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 const flag = (name) => args.includes(name) && args.splice(args.indexOf(name), 1).length > 0;
@@ -81,6 +91,7 @@ if (!keep) {
 }
 
 await startStack();
+loadSample();
 await startSite({
   SUPABASE_URL: GATEWAY_URL,
   SUPABASE_ANON_KEY: KEYS.anon,
@@ -89,6 +100,7 @@ await startSite({
   SITE_URL: APP_URL,
 });
 if (keep) {
+  console.log(`Sign in with ${SAMPLE_LOGIN.email} and the password ${SAMPLE_LOGIN.password}`);
   console.log(`Running at ${APP_URL}. Emails: ${GATEWAY_URL}/mails. Ctrl+C stops everything.`);
   await new Promise(() => {});
 }

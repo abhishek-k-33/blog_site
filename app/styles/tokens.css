@@ -12,6 +12,7 @@
   --line: #1e1813;
   --rule: #c3cfdc;
   --shade: #b9c7d6;
+  --comment-rule: #b9c7d6;
   --error: #a3271e;
   --focus: #1e1813;
   color-scheme: light;
@@ -24,8 +25,9 @@
   --t6: 2.75rem;
   --t7: 4rem;
 
-  /* the only shadow used so far: flat, no blur, follows the fold */
+  /* the only two shadows: flat, no blur, they follow the fold */
   --rest: drop-shadow(3px 5px 0 var(--shade));
+  --lift: drop-shadow(6px 10px 0 var(--shade));
 
   @variant dark {
     --desk: #151e38;
@@ -35,6 +37,7 @@
     --line: #b4c1e0;
     --rule: #3a497a;
     --shade: #0c1326;
+    --comment-rule: #3a497a;
     --error: #ff9e8c;
     --focus: #f2c15a;
     color-scheme: dark;

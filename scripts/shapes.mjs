@@ -10,6 +10,8 @@ const to = new URL("../app/styles/shapes.css", import.meta.url);
 const themed = {
   sheet: "sheet",
   "sheet-b": "sheet-b",
+  "sheet-lift": "sheet-lift",
+  under: "under",
   quiet: "quiet",
   "quiet-hover": "quiet-hover",
   field: "field",

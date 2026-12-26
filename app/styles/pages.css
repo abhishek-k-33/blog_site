@@ -25,35 +25,6 @@
   translate: 0 calc(3% - 3px);
 }
 
-/* The desk: 6 columns, a note takes 2 */
-.desk {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 32px;
-}
-.note {
-  display: flex;
-  flex-direction: column;
-  grid-column: span 2;
-  min-height: 290px;
-  padding: 28px 30px 24px;
-}
-.note h3 {
-  font-size: var(--t3);
-}
-.note .big {
-  margin: 16px 0 24px;
-  font: 700 var(--t5) / 1.12 var(--font-display);
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-}
-.note .foot {
-  margin-top: auto;
-  padding-right: 36px;
-  font-size: var(--t1);
-  color: var(--muted);
-}
-
 /* Sign in and its sister pages: Mero's sheet beside a form sheet */
 .door {
   display: grid;
@@ -163,9 +134,6 @@
     font-size: var(--t6);
     line-height: 1.08;
   }
-  .note {
-    grid-column: span 3;
-  }
   .door {
     grid-template-columns: minmax(0, 520px);
     justify-content: center;
@@ -211,14 +179,6 @@
     right: 36px;
     bottom: 0;
     height: 134px;
-  }
-  .desk {
-    gap: 24px;
-  }
-  .note {
-    grid-column: 1 / -1;
-    min-height: 200px;
-    padding: 24px 24px 20px;
   }
   .door {
     margin-block: 24px;

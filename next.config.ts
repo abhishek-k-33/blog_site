@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
   // Do not let `next dev` write an AGENTS.md into the repository.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // Addresses of the old site.
+  redirects: async () => [{ source: "/explore", destination: "/", permanent: true }],
+  // Puts the title and the preview tags in the head for everybody. Next.js would send them
+  // later to browsers and guess who is a link-preview robot.
+  htmlLimitedBots: /.*/,
   headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
   turbopack: {
     rules: {
