@@ -1,6 +1,6 @@
 # miniblogs v2: plan
 
-Status: M0 to M4 done. M5 is built and waits for review. Testing happens on localhost until launch.
+Status: M0 to M5 done. M6 is being built. Testing happens on localhost until launch.
 
 ## Goal
 
@@ -66,7 +66,7 @@ New tables live in their own schema beside the old ones.
 | `comments` | Edit or delete your own; the post's author or admin can hide |
 | `claps` | Login needed; at most 50 per person per post |
 | `follows`, `bookmarks` | One row each; bookmarks are private |
-| `post_views` | Approximate; changed only through a database function |
+| `post_views` | Not used yet: no page shows views, so none are counted. Old totals are kept |
 | `reports` | Any signed-in user can add one; only admin reads them |
 | `admins` | Holds the owner's account ID; cannot be changed from the website |
 | `admin_log` | Every admin action; can be added to, not edited |
@@ -91,7 +91,7 @@ Posts copied without a known owner have an empty owner. They show normally, nobo
 | M2 | Database: tables, rules, tests | Done: merged, tests pass. Not yet on a real Supabase project |
 | M3 | New app, automatic checks, login | Sign up, log in, reset password and log out work on localhost (done, merged). Google and real emails are tested just before launch |
 | M4 | Reading: home, posts, tags, search, profiles, link previews | Done, merged: a signed-out visitor can use it all on phone and desktop, on localhost with sample posts. Claps and comments are shown, but not yet to be changed (M6) |
-| M5 | Writing: one editor, drafts, autosave, images | Built, waits for review: draft to published to edited to deleted works on phone and desktop, on localhost, without losing text |
+| M5 | Writing: one editor, drafts, autosave, images | Done, merged: draft to published to edited to deleted works on phone and desktop, on localhost, without losing text |
 | M6 | Claps, comments, follows, bookmarks, reports | Each works with two test users; two actions at once lose nothing |
 | M7 | Settings, privacy, export, account deletion | Deleting an account removes its login, posts and images, after a clear warning |
 | M8 | Admin tab | Every section works for the owner; a normal user gets "page not found" and the database refuses the action |

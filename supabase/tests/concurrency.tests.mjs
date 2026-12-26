@@ -62,3 +62,17 @@ test("two saves at once: one wins, the other is told", async () => {
     await b.must("commit");
     assert.equal((await watcher.must("select title from blog.post_edits")).rows[0][0], "first");
 });
+
+test("comments at the same moment cannot slip past the limit", async () => {
+    const add = `insert into blog.comments (post_id, body) values ('${post}', 'x')`;
+    await a.must(`insert into blog.comments (post_id, author_id, body) select '${post}', '${user}', 'x' from generate_series(1, 19)`);
+    await signIn(a);
+    await signIn(b);
+    await a.must(add);
+    const waiting = b.query(add);
+    await waitForLock();
+    await a.must("commit");
+    assert.equal((await waiting).code, "PT429");
+    await b.must("rollback");
+    assert.equal((await watcher.must("select count(*) from blog.comments")).rows[0][0], "20");
+});
