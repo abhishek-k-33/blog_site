@@ -27,8 +27,6 @@ type Props = {
   post: Post | null;
   /** Already cleaned. */
   draft: Draft;
-  /** Letters in the text, or null when it is more than plain words. Sets the first size. */
-  words: number | null;
   /** The old post holds things that this site cannot show. */
   losesParts: boolean;
   /** A new one for every time the server makes this page. */
@@ -37,11 +35,6 @@ type Props = {
 
 /** The pages that were open already, to know one that Next.js took out of its memory. */
 const opened = new Set<string>();
-
-type Size = "t7" | "t5" | "t3";
-/** The same steps as on the page of the post (lib/posts/card.ts). */
-const sizeFor = (words: number | null, cover: boolean): Size =>
-  words === null || cover || words > 140 ? "t3" : words > 60 ? "t5" : "t7";
 
 const jsonHeaders = { "Content-Type": "application/json" };
 
@@ -74,7 +67,7 @@ function wordsOf(html: string) {
   return new DOMParser().parseFromString(spaced, "text/html").body.textContent.trim();
 }
 
-export function Writer({ userId, post, draft, words, losesParts, drawn }: Props) {
+export function Writer({ userId, post, draft, losesParts, drawn }: Props) {
   const router = useRouter();
   /** Back or Forward brought this page back as it was then. Its text can be old. */
   const [isOld] = useState(() => drawn !== undefined && opened.has(drawn));
@@ -100,7 +93,6 @@ export function Writer({ userId, post, draft, words, losesParts, drawn }: Props)
   const text = useRef<RichText | null>(null);
   const [tools, setTools] = useState<RichText | null>(null);
   const [textState, setTextState] = useState<TextState | null>(null);
-  const [size, setSize] = useState<Size>(sizeFor(words, Boolean(draft.coverUrl)));
 
   const saver = useRef<Autosave | null>(null);
   /** When the account was last known to be signed in: see writeCopy. */
@@ -134,7 +126,6 @@ export function Writer({ userId, post, draft, words, losesParts, drawn }: Props)
   const textFiles = useRef<HTMLInputElement>(null);
   const coverFile = useRef<HTMLInputElement>(null);
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const resizing = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const locked = !tools || lossy || busy === "publish" || out !== null;
 
@@ -149,12 +140,6 @@ export function Writer({ userId, post, draft, words, losesParts, drawn }: Props)
     setTouched(true);
     clearTimeout(typing.current);
     typing.current = setTimeout(pull, 250);
-    clearTimeout(resizing.current);
-    // Only when typing pauses, so the words do not jump.
-    resizing.current = setTimeout(
-      () => setSize(sizeFor(text.current?.wordCount() ?? null, Boolean(latest.current.coverUrl))),
-      700,
-    );
   }, [pull]);
 
   const change = (part: Partial<Draft>) => {
@@ -170,7 +155,6 @@ export function Writer({ userId, post, draft, words, losesParts, drawn }: Props)
     setLossy(losesParts || !complete);
     latest.current = { ...next, content: text.current!.html() };
     setFields(latest.current);
-    setSize(sizeFor(text.current!.wordCount(), Boolean(next.coverUrl)));
     setTextState(text.current!.state());
     return latest.current;
   };
@@ -777,7 +761,7 @@ export function Writer({ userId, post, draft, words, losesParts, drawn }: Props)
             )}
           </div>
 
-          <section className="sheet draft" data-size={size} aria-label="Your sheet">
+          <section className="sheet draft" aria-label="Your sheet">
             <div className="draft-title" data-text={fields.title}>
               <textarea
                 ref={title}

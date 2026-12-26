@@ -8,7 +8,6 @@ import { CannotWrite } from "@/components/writer/cannot-write";
 import { Writer } from "@/components/writer/writer";
 import { getViewer } from "@/lib/auth/viewer";
 import { idParam } from "@/lib/params";
-import { isOnlyWords, plainText } from "@/lib/posts/html";
 import { forEditor, losesParts, readOwnPost } from "@/lib/posts/own";
 import { readCounts } from "@/lib/posts/read";
 import { supabaseForRequest } from "@/lib/supabase/client";
@@ -62,7 +61,6 @@ export default async function EditPage({ params }: PageProps<"/edit/[id]">) {
       drawn={randomUUID()}
       post={{ id: post.id, version, published, waiting, comments }}
       draft={draft}
-      words={isOnlyWords(draft.content) ? plainText(draft.content).length : null}
       losesParts={losesParts(post)}
     />
   );

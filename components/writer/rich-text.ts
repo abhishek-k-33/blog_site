@@ -202,18 +202,6 @@ export function createRichText({
       return keepsEverything(content, read());
     },
 
-    /** Which size the words get. Null when the post is more than plain words. */
-    wordCount(): number | null {
-      const { doc } = editor.state;
-      let words = true;
-      doc.descendants((node) => {
-        words &&= ["paragraph", "text", "hardBreak"].includes(node.type.name);
-        words &&= node.marks.every((mark) => mark.type.name !== "code");
-        return words;
-      });
-      return words ? doc.textBetween(0, doc.content.size, " ", " ").replace(/\s+/g, " ").trim().length : null;
-    },
-
     focus: () => void act().scrollIntoView().run(),
     /** Adds words at the cursor, as if they were typed. */
     type: (words: string) => void act().insertContent({ type: "text", text: words }).run(),

@@ -780,21 +780,17 @@ test("with the keyboard alone", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "It's out." })).toBeFocused();
 });
 
-test("the size of the words follows the length, as on the page of the post", async ({ page }) => {
+test("the words keep one size, smaller than the title", async ({ page }) => {
   const ann = addPerson();
   await open(page, ann);
-  const sheet = page.locator(".draft");
-  for (const [length, size] of [
-    [60, "t7"],
-    [61, "t5"],
-    [141, "t3"],
-    [20, "t7"],
-  ] as const) {
-    await boxOf(page).fill("a".repeat(length));
-    await expect(sheet).toHaveAttribute("data-size", size);
-  }
-  await page.getByRole("button", { name: "Quote" }).click();
-  await expect(sheet).toHaveAttribute("data-size", "t3");
+  const sizeOf = (box: ReturnType<typeof title>) =>
+    box.evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+  await boxOf(page).fill("Hi");
+  const short = await sizeOf(boxOf(page));
+  expect(await sizeOf(title(page))).toBeGreaterThan(short);
+  await boxOf(page).fill("a".repeat(200));
+  await saved(page);
+  expect(await sizeOf(boxOf(page))).toBe(short);
 });
 
 /** Pastes like a real program does. */
