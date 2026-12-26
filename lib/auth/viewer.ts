@@ -97,3 +97,6 @@ export async function signUpsClosed(supabase: Client): Promise<boolean> {
   const { data } = await supabase.from("site_settings").select("signups_open").maybeSingle();
   return data?.signups_open === false;
 }
+
+/** The server's time for this request, the same everywhere on the page. */
+export const requestTime = cache(() => Date.now());

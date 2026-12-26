@@ -11,6 +11,8 @@ const themed = {
   sheet: "sheet",
   "sheet-b": "sheet-b",
   "sheet-lift": "sheet-lift",
+  saved: "sheet-saved",
+  "saved-lift": "sheet-lift-saved",
   under: "under",
   quiet: "quiet",
   "quiet-hover": "quiet-hover",
@@ -22,7 +24,13 @@ const themed = {
   danger: "danger",
   "danger-hover": "danger-hover",
 };
-const same = { amber: "sheet-amber", strong: "strong", "strong-hover": "strong-hover", marker: "marker" };
+const same = {
+  amber: "sheet-amber",
+  strong: "strong",
+  "strong-hover": "strong-hover",
+  marker: "marker",
+  tick: "tick",
+};
 
 const url = (file) => {
   const svg = readFileSync(new URL(`${file}.svg`, from), "utf8")

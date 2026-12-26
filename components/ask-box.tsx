@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Mero } from "./mero";
 import { Message } from "./message";
+import { Modal } from "./modal";
 
 type Props = {
   title: string;
@@ -21,25 +22,10 @@ type Props = {
 
 /** Asks before something is gone for good. It is open for as long as it is on the page. */
 export function AskBox({ title, children, keep, go, busyText, onGo, onClose, onNoWayBack }: Props) {
-  const box = useRef<HTMLDialogElement>(null);
   const safe = useRef<HTMLButtonElement>(null);
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-
-  const lost = useEffectEvent(() => onNoWayBack?.());
-  useEffect(() => {
-    const dialog = box.current!;
-    const before = document.activeElement;
-    dialog.showModal();
-    safe.current?.focus();
-    return () => {
-      dialog.close();
-      const back = before instanceof HTMLElement && before.isConnected && before !== document.body;
-      if (back) before.focus();
-      else lost();
-    };
-  }, []);
 
   const run = async () => {
     if (busy) return;
@@ -51,16 +37,13 @@ export function AskBox({ title, children, keep, go, busyText, onGo, onClose, onN
   };
 
   return (
-    <dialog
-      ref={box}
-      className="ask-box"
+    <Modal
       role="alertdialog"
-      aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-text`}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!busy) onClose();
-      }}
+      labelledBy={`${id}-title`}
+      describedBy={`${id}-text`}
+      first={safe}
+      onEscape={() => !busy && onClose()}
+      onNoWayBack={onNoWayBack}
     >
       <div className="sheet sheet-amber ask-behind" />
       <Mero pose="peek" />
@@ -88,6 +71,6 @@ export function AskBox({ title, children, keep, go, busyText, onGo, onClose, onN
           </button>
         </div>
       </section>
-    </dialog>
+    </Modal>
   );
 }

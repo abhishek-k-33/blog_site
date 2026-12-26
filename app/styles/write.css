@@ -283,6 +283,7 @@
   overflow: visible;
   background: none;
   color: var(--text);
+  text-align: left;
 }
 .ask-box[open] {
   position: fixed;

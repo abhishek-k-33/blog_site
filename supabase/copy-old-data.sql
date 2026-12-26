@@ -230,15 +230,16 @@ join old_posts p on p.id = r.post_id
 left join tree t on t.id = r.id
 left join auth.users u on u.id = pg_temp.to_uuid(r.author_id);
 
+-- The old updated_at also changed with every clap. Here it would make a comment say "edited".
 insert into blog.comments (id, post_id, author_id, legacy_author_name, legacy_quote, body, hidden_at, created_at, updated_at)
 select id, post_id, author_id, legacy_author_name, legacy_quote, body,
-       case when hidden then updated_at end, created_at, updated_at
+       case when hidden then updated_at end, created_at, created_at
 from old_comments where parent_id is null and body ~ '\S'
 on conflict (id) do nothing;
 
 insert into blog.comments (id, post_id, parent_id, author_id, legacy_author_name, legacy_quote, body, hidden_at, created_at, updated_at)
 select o.id, o.post_id, p.id, o.author_id, o.legacy_author_name, o.legacy_quote, o.body,
-       case when o.hidden then o.updated_at end, o.created_at, o.updated_at
+       case when o.hidden then o.updated_at end, o.created_at, o.created_at
 from old_comments o
 left join blog.comments p on p.id = o.parent_id and p.post_id = o.post_id and p.parent_id is null
 where o.parent_id is not null and o.body ~ '\S'

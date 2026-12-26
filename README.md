@@ -11,11 +11,15 @@ This branch is version 2, a full rebuild. The old site is on `main` and stays on
 - Writing: one editor for a line or a whole page, with pictures, tags and a cover image
 - Drafts that save themselves, a private preview, and changes to a public post that stay private until you publish them
 - Deleting your own posts and drafts, with their pictures
+- Clapping for a post, up to 50 times, and saving it for later
+- Following people, and a page with only their posts
+- Comments with one level of replies. You can change or delete your own, and hide others under your own post
+- Reporting a post or a comment to the owner of the site
 - Making an account with email or Google, signing in and out, getting a new password
 - Choosing your username
 - Light and dark theme
 
-Next: claps, saving, following and new comments.
+Next: settings, privacy, a copy of your data, and deleting your account.
 
 ## Run it on your computer
 
@@ -35,7 +39,7 @@ You do not need a Supabase project for this. Run:
 
 It builds the site and starts it with a small database and login server on your computer (Linux, needs podman or docker). About 20 invented posts are already there. Open http://localhost:54420.
 
-To look around as a signed-in person, use **mossy@example.com** with the password **soup-and-paper**. Mossy also has a hidden post, some drafts, and a public post with changes that are not public yet. All sample people have the same password; their names are in `e2e/sample.sql`. This login exists only on your computer.
+To look around as a signed-in person, use **mossy@example.com** with the password **soup-and-paper**. Mossy also has a hidden post, some drafts, a public post with changes that are not public yet, saved posts, and a comment that mossy hid under "Soup day". All sample people have the same password; their names are in `e2e/sample.sql`. This login exists only on your computer.
 
 The command also prints the address where emails arrive. Ctrl+C stops everything and deletes the sample data.
 
@@ -45,10 +49,11 @@ The command also prints the address where emails arrive. Ctrl+C stops everything
 |---|---|
 | `/` | All posts, newest first |
 | `/tags/<name>` | Posts with one tag |
-| `/posts/<id>` | One post, its comments, and three more to read. Same addresses as the old site |
+| `/posts/<id>` | One post, its comments, and three more to read. Same addresses as the old site. `?comments=2` shows the first 200 comments instead of 100 |
+| `/following` | Posts by the people you follow |
 | `/profile/<username>` | A person and their posts. A private profile shows only the name |
 | `/search?q=<words>` | Search in titles and posts |
-| `/me`, `/me/drafts` | Your own posts and drafts |
+| `/me`, `/me/drafts`, `/me/saved` | Your own posts and drafts, and the posts you saved |
 | `/write` | The editor, empty. After the first save the address becomes `/edit/<id>` |
 | `/edit/<id>` | The editor with your own post. Everybody else gets "not here" |
 | `/edit/<id>/preview` | Your post as readers will see it. Only for you |
@@ -73,7 +78,7 @@ Before the first browser test: `pnpm exec playwright install chromium`. The brow
 |---|---|
 | `app/` | The pages. `(site)` is the normal site, `(door)` the sign-in pages, `(studio)` the editor |
 | `components/` | Parts used on more than one page |
-| `lib/` | Settings, sign-in rules, security checks. `lib/posts` reads posts and cleans them. `lib/writing` saves them: autosave, safety copies, tags, pictures |
+| `lib/` | Settings, sign-in rules, security checks. `lib/posts` reads posts and cleans them. `lib/writing` saves them: autosave, safety copies, tags, pictures. `lib/reactions` has the rules for claps, saving, following, comments and reports |
 | `assets/` | Fonts, logo, pictures of Mero the cat, and the parts of the preview pictures |
 | `e2e/` | Browser tests, the small login server for them, and the sample posts |
 | `supabase/` | The database: tables, rules, tests ([read more](supabase/README.md)) |
@@ -88,12 +93,22 @@ Before the first browser test: `pnpm exec playwright install chromium`. The brow
 - A picture that you paste from another of your posts is copied, so it stays when the other post is deleted.
 - Pictures are made smaller in the browser, which also removes the place where a photo was taken.
 
+## How claps and comments work
+
+- Quick claps are sent together, about half a second after the last one, or at once when you leave the page. Each batch has its own id. When an answer gets lost, the same batch is sent again, and the database counts it only once.
+- The browser chooses the id of a new comment. So a comment that is sent twice is posted once.
+- A comment you are typing is kept in this browser until it is posted. Signing out removes it, and asks first.
+- Hidden comments are only sent to the author of the post and to the person who wrote them.
+- Limits: 20 comments in 10 minutes, 20 reports a day, 2000 characters for a comment.
+
 ## Safety rules
 
 - Only the server reads and writes data in Supabase, with the public key. No key is ever sent to a page. A test checks every page and script.
 - If a secret key is put in the place of the public one, sign-in stays off.
 - The text of a post is cleaned every time it is shown (`lib/posts/html.ts`), because anyone with an account could send any HTML to the database.
-- Everything that changes a post asks who is signed in, and refuses requests from other websites.
+- Everything that changes something asks who is signed in, and refuses requests from other websites. It also refuses when another account signed in since the page was opened.
+- Comments and reports are plain text, never HTML. Reports can only be read by the admin, and nobody is told who reported them.
+- What you clapped for and saved is asked for with your own sign-in for every page, and never kept for other visitors.
 - An uploaded picture is checked by its first bytes, not its name. It gets a random name and is shown from our own address, where it can never run as a page.
 - A picture is public as soon as it is uploaded, for anyone who has its address. The address cannot be guessed, but do not put secrets in a picture of a draft.
 - Link previews are made as if a stranger asked. So they never show drafts, hidden posts or private people's posts.

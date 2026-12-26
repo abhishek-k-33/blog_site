@@ -39,6 +39,8 @@ insert into public.responses (id, post_id, author_id, author_name, content, quot
   ('e0000000-0000-4000-8000-000000000004', 'c0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000002', 'Two', 'Hidden one', null, null, 0, true),
   ('e0000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', 'Two', 'Under closed post', null, null, 0, false),
   ('e0000000-0000-4000-8000-000000000006', 'c0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000002', 'Two', '   ', null, null, 0, false);
+-- As after a clap on the old site.
+update public.responses set updated_at = created_at + interval '1 day';
 
 insert into public.post_settings (post_id, discussion_closed, responses_hidden) values
   ('c0000000-0000-4000-8000-000000000002', false, true);

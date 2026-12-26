@@ -34,6 +34,10 @@ const PAGES: { path: string; as: keyof typeof states; status?: number }[] = [
   { path: "/me", as: "mossy" },
   { path: "/me/drafts", as: "mossy" },
   { path: "/me/drafts", as: "in" }, // none yet, with Mero
+  { path: "/me/saved", as: "mossy" },
+  { path: "/me/saved", as: "in" }, // none yet, with Mero
+  { path: "/following", as: "mossy" },
+  { path: "/following", as: "in" }, // none yet, with Mero
   { path: edit(14), as: "mossy" }, // public, with waiting changes
   { path: edit(23), as: "mossy" }, // a draft with a picture
   { path: `${edit(14)}/preview`, as: "mossy" },
@@ -44,9 +48,12 @@ const PAGES: { path: string; as: keyof typeof states; status?: number }[] = [
   { path: "/search?q=paper+boats", as: "out" },
   { path: "/tags/Walks", as: "out" },
   { path: "/profile/papermoth", as: "out" },
+  { path: "/profile/papermoth", as: "mossy" }, // followed
   { path: "/profile/greyheron", as: "out" },
   { path: post(1), as: "out" }, // long, with comments
+  { path: post(1), as: "mossy" }, // with every button
   { path: post(2), as: "in" }, // one line
+  { path: post(8), as: "mossy" }, // your own, with a hidden comment
   { path: post(7), as: "out" }, // picture, table, code
   { path: post(17), as: "out" }, // a word longer than the sheet
   { path: post(19), as: "mossy" }, // hidden, seen by its author

@@ -163,14 +163,14 @@ check("SECURITY DEFINER functions: exact list each client role may call", async 
     const callable = async (role) => (await sys(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname in ('blog', 'blog_private') and p.prosecdef and has_function_privilege('${role}', p.oid, 'execute')
         order by 1`)).rows.flat();
-    assert.deepEqual(await callable("anon"), ["post_counts", "record_view", "search_posts"]);
+    assert.deepEqual(await callable("anon"), ["post_counts", "search_posts"]);
     assert.deepEqual(await callable("service_role"), []);
     assert.deepEqual(await callable("authenticated"), [
         "add_claps", "admin_delete_post", "admin_hide_comment", "admin_hide_post", "admin_link_post_owner",
         "admin_merge_tags", "admin_pause_user", "admin_rename_tag", "admin_resolve_report", "admin_restore_comment",
         "admin_restore_post", "admin_set_featured", "admin_unpause_user", "admin_update_settings",
         "can_add_picture", "can_comment_on", "can_react_to_post", "can_write", "discard_edits", "ensure_my_profile",
-        "is_admin", "post_counts", "publish_post", "record_view", "save_post", "search_posts", "set_comment_hidden", "set_post_tags"]);
+        "is_admin", "post_counts", "publish_post", "save_post", "search_posts", "set_comment_hidden", "set_post_tags"]);
 });
 check("table rights: exact list per client role", async () => {
     const r = await sys(`select grantee, privilege_type, string_agg(table_name, ' ' order by table_name)
@@ -272,7 +272,7 @@ check("nobody can react to a post they cannot see", async () => {
         await refused(bob, `insert into blog.bookmarks (post_id) values ('${post}')`);
         await refused(bob, `insert into blog.reports (post_id, reason) values ('${post}', 'x')`);
         await refused(bob, `select blog.add_claps('${post}')`, "P0002");
-        await allowed("anon", `select blog.record_view('${post}', 'visitor-one')`);
+        await sys(`select blog.record_view('${post}', 'visitor-one')`);
     }
     await refused(bob, `insert into blog.reports (comment_id, reason) values ('${HIDDEN_COMMENT}', 'x')`);
     assert.equal((await sys(`select count(*) from blog.post_views where post_id in (${list(SECRET_POSTS)})`)).rows[0][0], "1");
@@ -423,11 +423,52 @@ check("signed-out visitors can only read and count views", async () => {
 check("views count once per visitor", async () => {
     const views = () => value("anon", `select views from blog.post_counts(array['${LEGACY}']::uuid[])`);
     for (const key of ["visitor-one", "visitor-one", "visitor-two", "short", ""]) {
-        await allowed("anon", `select blog.record_view('${LEGACY}', '${key}')`);
+        await sys(`select blog.record_view('${LEGACY}', '${key}')`);
     }
-    await allowed("anon", `select blog.record_view('${LEGACY}', null)`);
-    await allowed("anon", `select blog.record_view('${uid(9)}', 'visitor-one')`);
+    await sys(`select blog.record_view('${LEGACY}', null)`);
+    await sys(`select blog.record_view('${uid(9)}', 'visitor-one')`);
     assert.equal(await views(), "11");
+});
+check("views are not counted yet: nobody may add any", async () => {
+    for (const who of ["anon", bob, owner]) await refused(who, `select blog.record_view('${LEGACY}', 'visitor-one')`);
+});
+check("a batch of claps that is sent again counts once, in any order", async () => {
+    const clap = (n, batch) => value(ann, `select blog.add_claps('${PUBLIC}', ${n}, '${uid(batch)}')`);
+    assert.equal(await clap(3, 1), "3");
+    assert.equal(await clap(5, 2), "8");
+    assert.equal(await clap(3, 1), "8");
+    assert.equal(await clap(5, 2), "8");
+    assert.equal(await clap(2, 3), "10");
+    await refused(ann, `select blog.add_claps('${PUBLIC}', 1, null)`, "22023");
+    // Each person and each post has its own list.
+    assert.equal(await value(bob, `select blog.add_claps('${PUBLIC}', 1, '${uid(1)}')`), "4");
+    assert.equal(await value(ann, `select blog.add_claps('${LEGACY}', 1, '${uid(1)}')`), "1");
+    for (let i = 0; i < 60; i++) await value(ann, `select blog.add_claps('${PUBLIC}', 1)`);
+    assert.equal(await value(ann, `select cardinality(batches) from blog.claps where post_id = '${PUBLIC}'`), "50");
+});
+check("a comment that is sent twice is there once", async () => {
+    const add = `insert into blog.comments (id, post_id, body) values ('${cid(9)}', '${PUBLIC}', 'once')`;
+    await allowed(bob, add, 1);
+    await refused(bob, add, "23505");
+    // Somebody else's id says no more than that it is taken.
+    await refused(ann, add, "23505");
+    assert.equal(await value("anon", "select count(*) from blog.comments where body = 'once'"), "1");
+});
+check("comments and reports have a speed limit for each person", async () => {
+    const comment = `insert into blog.comments (post_id, body) values ('${PUBLIC}', 'x')`;
+    const old = await value(bob, `select count(*) from blog.comments where author_id = '${bob.id}'`);
+    await allowed(bob, Array(20 - old).fill(comment).join(";"));
+    await refused(bob, comment, "PT429");
+    await allowed(ann, comment, 1);
+    await sys(`update blog.comments set created_at = now() - interval '11 minutes' where author_id = '${bob.id}'`);
+    await allowed(bob, comment, 1);
+
+    await sys(`insert into blog.posts (id, title, legacy_author_name, status)
+        select ('50000000-0000-4000-8000-0000000000' || n)::uuid, 'x', 'Old Author', 'published' from generate_series(10, 30) n`);
+    const report = (n) => `insert into blog.reports (post_id, reason) values ('50000000-0000-4000-8000-0000000000${n}', 'x')`;
+    for (let n = 10; n < 30; n++) await allowed(bob, report(n), 1);
+    await refused(bob, report(30), "PT429");
+    await allowed(ann, report(30), 1);
 });
 check("claps stop at 50", async () => {
     const clap = (n) => `select blog.add_claps('${PUBLIC}', ${n})`;

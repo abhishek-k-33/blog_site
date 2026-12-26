@@ -11,5 +11,5 @@ export default async function WritePage() {
   const viewer = await getViewer();
   if (!viewer) redirect("/login?next=/write");
   if (viewer.pausedReason) return <CannotWrite />;
-  return <Writer userId={viewer.id} post={null} draft={EMPTY_DRAFT} losesParts={false} />;
+  return <Writer key={viewer.id} userId={viewer.id} post={null} draft={EMPTY_DRAFT} losesParts={false} />;
 }

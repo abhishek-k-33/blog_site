@@ -3,12 +3,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { cleanPost, plainText } from "@/lib/posts/html";
 import { keepsEverything } from "@/lib/writing/compare";
-import { addPerson, inNewBrowser, SAMPLE_PASSWORD, signIn, sql } from "./helpers";
+import { addPerson, addPost, inNewBrowser, quoted, SAMPLE_PASSWORD, signIn, sql } from "./helpers";
 
 const HOME = "http://localhost:54420";
 type Person = ReturnType<typeof addPerson>;
 
-const quoted = (text: string) => `$q$${text}$q$`;
 const boxOf = (page: Page) => page.getByRole("textbox", { name: "Your post" });
 const title = (page: Page) => page.getByRole("textbox", { name: "Title" });
 const publish = (page: Page) => page.getByRole("button", { name: /^Publish/ });
@@ -22,15 +21,6 @@ async function open(page: Page, person: Person, path = "/write") {
   if (/^\/(write|edit\/[^/]+)$/.test(path)) await expect(boxOf(page)).toBeVisible();
 }
 
-function addPost(
-  owner: Person,
-  { content = "<p>x</p>", name = "Test post", status = "published", imported = false },
-) {
-  const id = randomUUID();
-  sql(`insert into blog.posts (id, owner_id, title, content, status, published_at, imported)
-       values ('${id}', '${owner.id}', ${quoted(name)}, ${quoted(content)}, '${status}', now(), ${imported})`);
-  return id;
-}
 const contentOf = (id: string) => sql(`select content from blog.posts where id = '${id}'`);
 const waitingOf = (id: string) => sql(`select content from blog.post_edits where post_id = '${id}'`);
 const postsOf = (person: Person) =>
@@ -58,7 +48,7 @@ for (const [device, width] of [
     const problems = watch(page);
     await page.setViewportSize({ width, height: 800 });
     await open(page, ann, "/");
-    await page.getByRole("link", { name: "Write" }).click();
+    await page.getByRole("link", { name: "Write", exact: true }).click();
     await title(page).fill("Soup day");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Soup again.");
