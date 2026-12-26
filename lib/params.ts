@@ -39,6 +39,9 @@ export const tagParam = (value: string) => tagName(decoded(value));
 
 export const tagPath = (name: string) => `/tags/${encodeURIComponent(name)}`;
 
+/** The sign-in page, and from there back to this page. */
+export const signInPath = (back: string) => `/login?next=${encodeURIComponent(back)}`;
+
 /** Search words: one line, at most 200 characters, which is also what the database reads. */
 export const queryParam = (value: Param) =>
   [...(first(value) ?? "").replace(/\p{Cc}+/gu, " ").trim()].slice(0, 200).join("").trim();

@@ -122,7 +122,9 @@ select blog_private.add_post_tags('b0000000-0000-4000-8000-000000000021', '{Site
 insert into blog.claps (post_id, user_id, count) values
   ('b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002', 3),
   ('b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000005', 2),
-  ('b0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000006', 1);
+  ('b0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000006', 1),
+  ('b0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000001', 4),
+  ('b0000000-0000-4000-8000-000000000008', 'a0000000-0000-4000-8000-000000000004', 2);
 
 insert into blog.comments (id, post_id, parent_id, author_id, legacy_author_name, legacy_quote, body, created_at) values
   ('c0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000001', null, 'a0000000-0000-4000-8000-000000000005', null, null,
@@ -137,3 +139,29 @@ insert into blog.comments (id, post_id, parent_id, author_id, legacy_author_name
    E'I remember the button.\nIt was a good button.', now() - interval '399 days'),
   ('c0000000-0000-4000-8000-000000000006', 'b0000000-0000-4000-8000-000000000021', 'c0000000-0000-4000-8000-000000000005', null, 'Old Owl', null,
    'It was the best button.', now() - interval '398 days');
+
+-- On mossy's own post: a question, an answer, and a comment that mossy hid.
+insert into blog.comments (id, post_id, parent_id, author_id, body, hidden_at, created_at) values
+  ('c0000000-0000-4000-8000-000000000007', 'b0000000-0000-4000-8000-000000000008', null, 'a0000000-0000-4000-8000-000000000004',
+   'What kind of soup?', null, now() - interval '9 hours'),
+  ('c0000000-0000-4000-8000-000000000008', 'b0000000-0000-4000-8000-000000000008', 'c0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000001',
+   'The kind with lentils. It is always the kind with lentils.', null, now() - interval '8 hours'),
+  ('c0000000-0000-4000-8000-000000000009', 'b0000000-0000-4000-8000-000000000008', null, 'a0000000-0000-4000-8000-000000000005',
+   'Soup is only hot salad water.', now() - interval '6 hours', now() - interval '7 hours');
+
+-- Nobody changed a comment after posting it, except mossy.
+update blog.comments set updated_at = created_at;
+update blog.comments set updated_at = created_at + interval '5 minutes'
+where id = 'c0000000-0000-4000-8000-000000000008';
+
+-- mossy follows papermoth and northwindow, and has three saved posts.
+insert into blog.follows (follower_id, following_id) values
+  ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002'),
+  ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000004'),
+  ('a0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000001'),
+  ('a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000002'),
+  ('a0000000-0000-4000-8000-000000000006', 'a0000000-0000-4000-8000-000000000002');
+insert into blog.bookmarks (user_id, post_id, created_at) values
+  ('a0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000003', now() - interval '3 hours'),
+  ('a0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000002', now() - interval '2 hours'),
+  ('a0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000011', now() - interval '1 hour');

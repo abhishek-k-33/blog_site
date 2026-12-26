@@ -21,6 +21,7 @@
 @import "./styles/desk.css" layer(components);
 @import "./styles/post.css" layer(components);
 @import "./styles/write.css" layer(components);
+@import "./styles/reactions.css" layer(components);
 
 @layer base {
   html {
@@ -49,7 +50,7 @@
     border-radius: 6px;
   }
   /* The focus was put here for screen readers. Nobody can press a headline. */
-  h1[tabindex="-1"]:focus-visible {
+  :is(h1, h2)[tabindex="-1"]:focus-visible {
     outline: none;
   }
   button:not(:disabled) {

@@ -3,6 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { useState } from "react";
 import { signOut } from "@/app/(site)/me/actions";
+import { countNotes } from "@/lib/reactions/notes";
 import { copiesOf, forgetAccount, type Copy } from "@/lib/writing/copies";
 import { AskBox } from "./ask-box";
 import { Message } from "./message";
@@ -33,11 +34,14 @@ async function leave(userId: string): Promise<string | null> {
   return new Promise<null>(() => {});
 }
 
-function unsavedTexts(userId: string): Copy[] {
+type Unsaved = { texts: Copy[]; comments: number };
+const NOTHING: Unsaved = { texts: [], comments: 0 };
+
+function unsavedTexts(userId: string): Unsaved {
   try {
-    return copiesOf(localStorage, userId);
+    return { texts: copiesOf(localStorage, userId), comments: countNotes(localStorage, userId) };
   } catch {
-    return [];
+    return NOTHING;
   }
 }
 
@@ -45,13 +49,13 @@ function unsavedTexts(userId: string): Copy[] {
 export function SignOut({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [unsaved, setUnsaved] = useState<Copy[]>([]);
+  const [unsaved, setUnsaved] = useState(NOTHING);
 
   const go = async () => {
     if (busy) return;
-    const texts = unsavedTexts(userId);
-    if (texts.length > 0) {
-      setUnsaved(texts);
+    const found = unsavedTexts(userId);
+    if (found.texts.length > 0 || found.comments > 0) {
+      setUnsaved(found);
       return;
     }
     setBusy(true);
@@ -59,8 +63,9 @@ export function SignOut({ userId }: { userId: string }) {
     setProblem(await leave(userId));
     setBusy(false);
   };
-  const name = unsaved[0]?.draft.title.trim();
-  const newPost = unsaved.some((copy) => !copy.exists);
+  const { texts, comments } = unsaved;
+  const name = texts[0]?.draft.title.trim();
+  const newPost = texts.some((copy) => !copy.exists);
 
   return (
     <>
@@ -78,25 +83,33 @@ export function SignOut({ userId }: { userId: string }) {
         </button>
       </form>
       {problem && <Message tone="error">{problem}</Message>}
-      {unsaved.length > 0 && (
+      {(texts.length > 0 || comments > 0) && (
         <AskBox
           title="Sign out without saving?"
           keep="Stay signed in"
           go="Sign out anyway"
           busyText="Signing out"
           onGo={() => leave(userId)}
-          onClose={() => setUnsaved([])}
+          onClose={() => setUnsaved(NOTHING)}
         >
-          <p>
-            {unsaved.length > 1
-              ? `${unsaved.length} texts are`
-              : name
-                ? `The newest text of "${name}" is`
-                : "A text without a title is"}{" "}
-            only in this browser. If you sign out, {unsaved.length > 1 ? "they are" : "it is"} gone for good.
-            To save {unsaved.length > 1 ? "them" : "it"}, stay signed in and open{" "}
-            {newPost ? "Write" : "the post in the editor"}.
-          </p>
+          {texts.length > 0 && (
+            <p>
+              {texts.length > 1
+                ? `${texts.length} texts are`
+                : name
+                  ? `The newest text of "${name}" is`
+                  : "A text without a title is"}{" "}
+              only in this browser. If you sign out, {texts.length > 1 ? "they are" : "it is"} gone for good.
+              To save {texts.length > 1 ? "them" : "it"}, stay signed in and open{" "}
+              {newPost ? "Write" : "the post in the editor"}.
+            </p>
+          )}
+          {comments > 0 && (
+            <p className={texts.length > 0 ? "mt-3" : undefined}>
+              You wrote {comments === 1 ? "a comment that is" : `${comments} comments that are`} not posted
+              yet. If you sign out, {comments === 1 ? "it is" : "they are"} gone for good.
+            </p>
+          )}
         </AskBox>
       )}
     </>

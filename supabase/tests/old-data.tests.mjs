@@ -82,6 +82,11 @@ test("profiles keep name, privacy and username when possible", async () => {
     assert.deepEqual(r[0].slice(1), ["One & Only", "t", "Hi", "-"]);
     assert.ok(!r[2][1].includes("@"));
 });
+test("an old comment that was only clapped does not look edited", async () => {
+    const r = await db.must("select count(*), count(*) filter (where updated_at <> created_at) from blog.comments");
+    assert.ok(Number(r.rows[0][0]) > 0);
+    assert.equal(r.rows[0][1], "0");
+});
 test("follows, bookmarks and responses are copied where both sides exist", async () => {
     assert.deepEqual(await rows("select follower_id, following_id from blog.follows"), [[user(1), user(2)]]);
     assert.deepEqual(await rows("select user_id, post_id from blog.bookmarks"), [[user(1), post(3)]]);

@@ -103,3 +103,15 @@ export function addPerson(name = "writer") {
        values ('${id}', '${id}', '{"sub":"${id}","email":"${email}","email_verified":true}', 'email', now(), now(), now());`);
   return { id, username, email, name };
 }
+
+export const quoted = (text: string) => `$q$${text}$q$`;
+
+export function addPost(
+  owner: { id: string },
+  { content = "<p>x</p>", name = "Test post", status = "published", imported = false },
+) {
+  const id = randomUUID();
+  sql(`insert into blog.posts (id, owner_id, title, content, status, published_at, imported)
+       values ('${id}', '${owner.id}', ${quoted(name)}, ${quoted(content)}, '${status}', now(), ${imported})`);
+  return id;
+}

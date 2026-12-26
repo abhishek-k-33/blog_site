@@ -19,7 +19,7 @@ export type Copy = {
   at: number;
   draft: Draft;
 };
-type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
+export type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 
 export const copyKey = (userId: string, postId: string, page: string) =>
   `${START}${userId}:${postId}:${page}`;
@@ -51,24 +51,35 @@ type Where = {
 };
 
 /**
- * False when the browser has no room or does not allow it, and after a sign-out: a page
- * that is still open in another tab must not leave text behind for the next person.
+ * Keeps something under a name, or removes it with null. False when the browser has no room
+ * or does not allow it, and after a sign-out: a page that is still open in another tab must
+ * not leave text behind for the next person.
  */
-export function writeCopy(store: Store, key: string, where: Where, draft: Draft | null): boolean {
+export function putText(store: Store, key: string, signedInAt: number, value: object | null): boolean {
   try {
-    const signedOut = Number(store.getItem(SIGNED_OUT) ?? 0) >= where.signedInAt;
-    if (draft && !signedOut) {
-      const { exists, version } = where;
-      store.setItem(key, JSON.stringify({ exists, version, at: Date.now(), draft }));
-    } else store.removeItem(key);
+    const signedOut = Number(store.getItem(SIGNED_OUT) ?? 0) >= signedInAt;
+    if (value && !signedOut) store.setItem(key, JSON.stringify(value));
+    else store.removeItem(key);
     return !signedOut;
   } catch {
     return false;
   }
 }
 
+export const writeCopy = (store: Store, key: string, where: Where, draft: Draft | null) =>
+  putText(
+    store,
+    key,
+    where.signedInAt,
+    draft && { exists: where.exists, version: where.version, at: Date.now(), draft },
+  );
+
 const keys = (store: Store) =>
   Array.from({ length: store.length }, (_, i) => store.key(i) ?? "").filter((key) => key.startsWith(START));
+
+/** The names of everything that is kept for one account. */
+export const keysOf = (store: Store, userId: string) =>
+  keys(store).filter((key) => key.startsWith(`${START}${userId}:`));
 
 /** Copies of one post, or with null those of posts that were never saved. Newest first. */
 export function findCopies(store: Store, userId: string, postId: string | null): Copy[] {
@@ -81,9 +92,7 @@ export function findCopies(store: Store, userId: string, postId: string | null):
 
 /** All copies of one account. Not empty: there is text that is only in this browser. */
 export const copiesOf = (store: Store, userId: string): Copy[] =>
-  keys(store)
-    .filter((key) => key.startsWith(`${START}${userId}:`))
-    .flatMap((key) => read(store, key) ?? []);
+  keysOf(store, userId).flatMap((key) => read(store, key) ?? []);
 
 /** The copies of one post, after it was deleted. */
 export function clearPost(store: Store, userId: string, postId: string) {
@@ -93,5 +102,5 @@ export function clearPost(store: Store, userId: string, postId: string) {
 /** After signing out: nothing of this account stays, and its open editors write nothing new. */
 export function forgetAccount(store: Store, userId: string) {
   store.setItem(SIGNED_OUT, String(Date.now()));
-  for (const key of keys(store)) if (key.startsWith(`${START}${userId}:`)) store.removeItem(key);
+  for (const key of keysOf(store, userId)) store.removeItem(key);
 }

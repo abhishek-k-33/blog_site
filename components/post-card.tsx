@@ -21,7 +21,7 @@ export function PostCard({ post, index, variant = "feed", tag = post.tags[0] }: 
   // A post without any text, for example only a picture, shows its title as the big words.
   const words = post.textLength === 0 ? post.title : post.preview;
   const isPage = post.textLength > 0 && kindOf(post.textLength) === "page";
-  const sheet = `sheet ${index % 2 ? "sheet-b" : ""}`;
+  const sheet = `sheet ${index % 2 ? "sheet-b" : ""} ${post.saved ? "saved" : ""}`;
   const start = (post.excerpt.trim() || post.preview).slice(0, 500);
 
   const foot = (
@@ -30,6 +30,7 @@ export function PostCard({ post, index, variant = "feed", tag = post.tags[0] }: 
       {variant !== "more" && tag && <span>{tag}</span>}
       {variant !== "person" && <ShortTime value={post.publishedAt} />}
       {isPage && <span>{readingMinutes(post.wordCount, post.textLength)} min</span>}
+      {post.saved && <span>Saved</span>}
       {post.limited && !(variant === "person" && post.limited === "Private") && (
         <span className="font-semibold text-text">{post.limited}</span>
       )}

@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { Feed } from "@/components/feed";
+import { FollowButton, Unfollow } from "@/components/follow-button";
 import { Person } from "@/components/person";
 import { Tabs } from "@/components/tabs";
 import { getViewer } from "@/lib/auth/viewer";
-import { cursorParam, idParam, usernameParam } from "@/lib/params";
+import { cursorParam, idParam, signInPath, usernameParam } from "@/lib/params";
 import { shorten } from "@/lib/posts/card";
-import { readFeed, readPerson } from "@/lib/posts/read";
+import { readFeed, readFollowCounts, readFollowing, readPerson } from "@/lib/posts/read";
 import { sharedPreview } from "@/lib/preview";
 
 const findPerson = cache(async (param: string) => {
@@ -41,24 +43,57 @@ export async function generateMetadata({ params }: PageProps<"/profile/[username
 
 export default async function ProfilePage({ params, searchParams }: PageProps<"/profile/[username]">) {
   const person = await findPerson((await params).username);
-  const own = (await getViewer())?.id === person.id;
+  const viewer = await getViewer();
+  const own = viewer?.id === person.id;
+  const path = `/profile/${person.username}`;
 
-  // Nothing else is even asked for: not a word about whether there are posts.
+  // Nothing else is even asked for: not a word about whether there are posts. Only whoever
+  // follows them already gets a button, to stop.
   if (person.isPrivate && !own) {
+    const following = viewer !== null && (await readFollowing(viewer.id, person.id));
     return (
       <>
-        <Person name={person.name} />
+        <Person name={person.name}>
+          {viewer && !viewer.pausedReason && (
+            <Unfollow
+              key={`${viewer.id} ${path}`}
+              userId={viewer.id}
+              personId={following ? person.id : null}
+              name={person.name}
+              path={path}
+            />
+          )}
+        </Person>
         <p className="mt-12 text-t3 max-phone:mt-6">This profile is private.</p>
       </>
     );
   }
 
   const before = cursorParam((await searchParams).before);
-  const path = `/profile/${person.username}`;
-  const { posts, next } = await readFeed({ ownerId: person.id, after: before });
+  const [{ posts, next }, counts, following] = await Promise.all([
+    readFeed({ ownerId: person.id, after: before }),
+    readFollowCounts(person.id),
+    viewer !== null && !own && readFollowing(viewer.id, person.id),
+  ]);
   return (
     <>
-      <Person name={person.name} username={person.username} bio={person.bio} />
+      <Person name={person.name} username={person.username} bio={person.bio} counts={counts}>
+        {viewer && !own && !viewer.pausedReason && (
+          <FollowButton
+            key={`${viewer.id} ${person.id}`}
+            userId={viewer.id}
+            personId={person.id}
+            name={person.name}
+            following={following}
+            path={path}
+          />
+        )}
+        {!viewer && (
+          <Link className="btn" href={signInPath(path)}>
+            Follow<span className="sr-only"> {person.name}</span>
+          </Link>
+        )}
+      </Person>
       {person.isPrivate && (
         <p className="mt-6 font-semibold">Your profile is private. Other people see only your name.</p>
       )}

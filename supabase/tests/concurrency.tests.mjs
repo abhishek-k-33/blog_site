@@ -76,3 +76,15 @@ test("comments at the same moment cannot slip past the limit", async () => {
     await b.must("rollback");
     assert.equal((await watcher.must("select count(*) from blog.comments")).rows[0][0], "20");
 });
+
+test("the same batch of claps twice at the same moment counts once", async () => {
+    const add = `select blog.add_claps('${post}', 3, '${user}')`;
+    await signIn(a);
+    await signIn(b);
+    await a.must(add);
+    const waiting = b.must(add);
+    await waitForLock();
+    await a.must("commit");
+    assert.equal((await waiting).rows[0][0], "3");
+    await b.must("commit");
+});

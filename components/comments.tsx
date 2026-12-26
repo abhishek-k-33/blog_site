@@ -1,53 +1,80 @@
-import Link from "next/link";
-import { readComments, type Comment } from "@/lib/posts/read";
-import { Avatar } from "./avatar";
-import { ShortTime } from "./short-time";
+import type { Viewer } from "@/lib/auth/viewer";
+import { LAST_PAGE } from "@/lib/params";
+import { readComments, type Comment as Row, type Post, type Thread } from "@/lib/posts/read";
+import { Comment, ShowMore, type ShownComment } from "./comment";
 
-/** Comments with one level of replies, to read. Everything in them is plain text. */
-export async function Comments({ postId }: { postId: string }) {
-  const { threads, cut } = await readComments(postId);
+type Props = {
+  post: Post;
+  viewer: Viewer | null;
+  /** New comments are welcome: the post, the site and the switches allow it. */
+  open: boolean;
+  /** How many times "Show more comments" was pressed, plus one. */
+  steps: number;
+};
+
+/** Comments with one level of replies. Everything in them is plain text. */
+export async function Comments({ post, viewer, open, steps }: Props) {
+  const { threads, yours, last, more } = await readComments(post, viewer?.id ?? null, steps);
   if (threads.length === 0) return <p className="text-muted">No comments yet.</p>;
+
+  const paused = Boolean(viewer?.pausedReason);
+  const shown = (row: Row): ShownComment => {
+    const mine = viewer !== null && row.authorId === viewer.id;
+    const hidden = row.hidden !== null;
+    return {
+      id: row.id,
+      name: row.name,
+      username: row.username,
+      quote: row.quote,
+      body: row.body,
+      createdAt: row.createdAt,
+      edited: row.edited,
+      hidden,
+      can: {
+        reply: open && !paused && row.parentId === null && !hidden,
+        edit: open && !paused && mine,
+        remove: !paused && mine,
+        hide: !paused && !mine && viewer !== null && viewer.id === post.ownerId && row.hidden !== "admin",
+        report: post.seenBy === "everyone" && !paused && !mine && !hidden,
+      },
+    };
+  };
+  const list = (threads: Thread[]) => (
+    <ul>
+      {threads.map((thread) => (
+        <li key={thread.id} className="thread">
+          <Comment comment={shown(thread)} postId={post.id} userId={viewer?.id ?? null} />
+          {thread.replies.length > 0 && (
+            <ul className="replies" aria-label={`Replies to ${thread.name}`}>
+              {thread.replies.map((reply) => (
+                <li key={reply.id}>
+                  <Comment comment={shown(reply)} postId={post.id} userId={viewer?.id ?? null} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <>
-      <ul>
-        {threads.map((thread) => (
-          <li key={thread.id} className="thread">
-            <Said comment={thread} />
-            {thread.replies.length > 0 && (
-              <ul className="replies" aria-label={`Replies to ${thread.name}`}>
-                {thread.replies.map((reply) => (
-                  <li key={reply.id}>
-                    <Said comment={reply} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
-      {cut && <p className="mt-6 text-muted">There are more comments. These are the first ones.</p>}
+      {list(threads)}
+      <ShowMore
+        href={`/posts/${post.id}?comments=${steps + 1}`}
+        last={last!}
+        more={more && steps < LAST_PAGE}
+      />
+      {more && steps === LAST_PAGE && (
+        <p className="mt-6 text-muted">There are more comments than this page can show.</p>
+      )}
+      {yours.length > 0 && (
+        <section aria-label="Your newest comments">
+          <h3 className="mb-6 text-t4">Your newest comments</h3>
+          {list(yours)}
+        </section>
+      )}
     </>
-  );
-}
-
-function Said({ comment }: { comment: Comment }) {
-  return (
-    <div className="said">
-      <Avatar name={comment.name} />
-      <div className="min-w-0">
-        <p className="wrap-anywhere">
-          {comment.username ? (
-            <Link className="font-semibold hover:underline" href={`/profile/${comment.username}`}>
-              {comment.name}
-            </Link>
-          ) : (
-            <b className="font-semibold">{comment.name}</b>
-          )}{" "}
-          <ShortTime value={comment.createdAt} className="text-t1 text-muted" />
-        </p>
-        {comment.quote && <blockquote className="said-quote">{comment.quote}</blockquote>}
-        <p className="whitespace-pre-line wrap-anywhere">{comment.body}</p>
-      </div>
-    </div>
   );
 }

@@ -17,7 +17,7 @@ Nothing here has been run on the live project yet.
 | `migrations/..._blog_keep_old_posts.sql` | Old posts stay when a linked account is deleted |
 | `migrations/..._blog_post_preview.sql` | A plain-text preview and the length of each post, for the cards |
 | `migrations/..._blog_writing.sql` | Saving, publishing, unfinished changes, and the folder for pictures |
-| `migrations/..._blog_reactions.sql` | Comments cannot be sent twice; speed limits for comments and reports |
+| `migrations/..._blog_reactions.sql` | Claps and comments that are sent again count once; speed limits for comments and reports |
 | `copy-old-data.sql` | **Draft, do not run yet.** Copies old posts into `blog` at launch (M9) |
 | `tests/` | The tests, invented data, and a small stand-in for Supabase (test only) |
 

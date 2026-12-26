@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { z } from "zod";
+import { getViewer } from "../auth/viewer";
 import { exactly, type Cursor } from "../params";
 import { supabaseForRequest, type anonymousClient, type Client } from "../supabase/client";
 
@@ -50,6 +51,7 @@ const cardSchema = z
     owner,
     post_tags: tagList,
     post_edits: z.object({ post_id: z.string() }).nullish(),
+    bookmarks: z.array(z.object({ post_id: z.string() })).default([]),
   })
   .transform((row) => ({
     id: row.id,
@@ -65,8 +67,16 @@ const cardSchema = z
     limited: row.hidden_at ? ("Hidden" as const) : row.owner?.is_private ? ("Private" as const) : null,
     /** Only ever true on your own page. */
     waiting: Boolean(row.post_edits),
+    /** By whoever is looking. */
+    saved: row.bookmarks.length > 0,
   }));
 export type Card = z.output<typeof cardSchema>;
+
+/**
+ * The columns of a card for whoever is looking. The database shows everybody only their own
+ * bookmarks, and refuses the whole list when a signed-out visitor asks for them.
+ */
+const cardColumns = async () => ((await getViewer()) ? `${CARD}, bookmarks(post_id)` : CARD);
 
 const authorName = (row: { owner: z.output<typeof owner>; legacy_author_name: string | null }) =>
   row.owner?.display_name ?? row.legacy_author_name ?? "Unknown";
@@ -77,6 +87,8 @@ type Page = { posts: Card[]; next: Cursor | null };
 type FeedOptions = {
   tagId?: number;
   ownerId?: string;
+  /** Only posts by people whom this person follows. */
+  followerId?: string;
   /** Your own page also lists posts that the admin hid, and marks those with waiting changes. */
   yours?: boolean;
   after?: Cursor | null;
@@ -84,19 +96,24 @@ type FeedOptions = {
 };
 
 /** Published posts, newest first. */
-export async function readFeed({ tagId, ownerId, yours, after, size = PAGE_SIZE }: FeedOptions) {
+export async function readFeed(options: FeedOptions) {
+  const { tagId, ownerId, followerId, yours, after, size = PAGE_SIZE } = options;
   const supabase = await client();
-  const list = () => {
+  const columns = [
+    await cardColumns(),
     // Only the author may ask for post_edits. For others the database refuses the whole list.
-    const columns = yours ? `${CARD}, post_edits(post_id)` : CARD;
-    let query = supabase
-      .from("posts")
-      // The second look at post_tags only filters; the first one still lists every tag.
-      .select(tagId === undefined ? columns : `${columns}, wanted:post_tags!inner(tag_id)`)
-      .eq("status", "published");
+    yours && "post_edits(post_id)",
+    // These two only filter. The tags and the owner in the card stay as they are.
+    tagId !== undefined && "wanted:post_tags!inner(tag_id)",
+    followerId &&
+      "followed:profiles!posts_owner_id_fkey!inner(follows!follows_following_id_fkey!inner(follower_id))",
+  ].filter(Boolean);
+  const list = () => {
+    let query = supabase.from("posts").select(columns.join(", ")).eq("status", "published");
     if (!yours) query = query.is("hidden_at", null);
     if (tagId !== undefined) query = query.eq("wanted.tag_id", tagId);
     if (ownerId) query = query.eq("owner_id", ownerId);
+    if (followerId) query = query.eq("followed.follows.follower_id", followerId);
     return query;
   };
   const newestFirst = (query: ReturnType<typeof list>) =>
@@ -121,6 +138,36 @@ export async function readFeed({ tagId, ownerId, yours, after, size = PAGE_SIZE 
     posts,
     next: found.length > size && last ? { publishedAt: last.publishedAt, id: last.id } : null,
   } satisfies Page;
+}
+
+const savedSchema = z.object({ created_at: z.string(), post: cardSchema });
+
+/** Your saved posts, the last one you saved first. Posts you cannot see any more are left out. */
+export async function readSaved(userId: string, after: Cursor | null): Promise<Page> {
+  const supabase = await client();
+  const columns = `created_at, post:posts!inner(${await cardColumns()})`;
+  const list = () =>
+    supabase.from("bookmarks").select(columns).eq("user_id", userId).eq("post.status", "published");
+  const newestFirst = (query: ReturnType<typeof list>) =>
+    query
+      .order("created_at", { ascending: false })
+      .order("post_id")
+      .limit(PAGE_SIZE + 1);
+  // The same two steps as in readFeed. Here the time is when it was saved.
+  const answers = await Promise.all(
+    after
+      ? [
+          newestFirst(list().eq("created_at", after.publishedAt).gt("post_id", after.id)),
+          newestFirst(list().lt("created_at", after.publishedAt)),
+        ]
+      : [newestFirst(list())],
+  );
+  const found = answers.flatMap((answer) => read("saved posts", z.array(savedSchema), answer));
+  const last = found.slice(0, PAGE_SIZE).at(-1);
+  return {
+    posts: found.slice(0, PAGE_SIZE).map(({ post }) => post),
+    next: found.length > PAGE_SIZE && last ? { publishedAt: last.created_at, id: last.post.id } : null,
+  };
 }
 
 const draftSchema = z
@@ -169,7 +216,7 @@ export async function searchPosts(words: string, page: number) {
   const supabase = await client();
   const answer = await supabase
     .rpc("search_posts", { p_query: words, p_limit: PAGE_SIZE + 1, p_offset: (page - 1) * PAGE_SIZE })
-    .select(CARD);
+    .select(await cardColumns());
   const found = read("search results", z.array(cardSchema), answer);
   return { posts: found.slice(0, PAGE_SIZE), more: found.length > PAGE_SIZE };
 }
@@ -203,6 +250,7 @@ const postSchema = z
     cover_url: z.string().nullable(),
     cover_alt: z.string(),
     status: z.enum(["draft", "published"]),
+    comments_closed: z.boolean(),
     hidden_at: z.string().nullable(),
     hidden_reason: z.string().nullable(),
     legacy_author_name: z.string().nullable(),
@@ -226,6 +274,7 @@ const postSchema = z
     /** Empty for old posts without an account. */
     username: row.owner?.username ?? null,
     ownerId: row.owner_id,
+    commentsClosed: row.comments_closed,
     tags: row.post_tags,
     /** Who can see it. Only "everyone" may have a preview, a share button or a place in search engines. */
     seenBy:
@@ -243,7 +292,7 @@ export type Post = z.output<typeof postSchema>;
 /** Null when it does not exist or this visitor may not see it: the page must not tell which. */
 export const readPost = cache(async (id: string): Promise<Post | null> => {
   const supabase = await client();
-  const columns = `id, title, content, excerpt, preview, text_length, word_count, cover_url, cover_alt, status, hidden_at, hidden_reason, legacy_author_name, created_at, published_at, owner_id, ${OWNER}, post_tags(tags(name))`;
+  const columns = `id, title, content, excerpt, preview, text_length, word_count, cover_url, cover_alt, status, comments_closed, hidden_at, hidden_reason, legacy_author_name, created_at, published_at, owner_id, ${OWNER}, post_tags(tags(name))`;
   return read(
     "the post",
     postSchema.nullable(),
@@ -255,6 +304,43 @@ export async function readCounts(id: string) {
   const answer = await (await client()).rpc("post_counts", { p_post_ids: [id] });
   const rows = read("the counts", z.array(z.object({ claps: z.number(), comments: z.number() })), answer);
   return rows[0] ?? { claps: 0, comments: 0 };
+}
+
+/**
+ * What this person did with a post and its author. When it cannot be read, the page still
+ * opens: pressing a button that says too little does no harm, and its answer is right again.
+ */
+export async function readReactions(viewerId: string, post: Post) {
+  const supabase = await client();
+  const [claps, saved, following] = await Promise.all([
+    supabase.from("claps").select("count").eq("user_id", viewerId).eq("post_id", post.id).maybeSingle(),
+    supabase.from("bookmarks").select("post_id").eq("user_id", viewerId).eq("post_id", post.id).maybeSingle(),
+    readFollowing(viewerId, post.ownerId),
+  ]);
+  for (const { error } of [claps, saved]) {
+    if (error) console.error(`miniblogs: could not read your reactions (${error.code || error.message})`);
+  }
+  return { claps: Number(claps.data?.count ?? 0), saved: Boolean(saved.data), following };
+}
+
+export async function readFollowing(viewerId: string, personId: string | null): Promise<boolean> {
+  if (!personId) return false;
+  const { data, error } = await (
+    await client()
+  )
+    .from("follows")
+    .select("following_id")
+    .eq("follower_id", viewerId)
+    .eq("following_id", personId)
+    .maybeSingle();
+  if (error) console.error(`miniblogs: could not read whom you follow (${error.code || error.message})`);
+  return Boolean(data);
+}
+
+/** The switch for the whole site. Unknown counts as open: the database decides anyway. */
+export async function commentsAreOpen(): Promise<boolean> {
+  const { data } = await (await client()).from("site_settings").select("comments_open").maybeSingle();
+  return data?.comments_open !== false;
 }
 
 const previewSchema = z.object({
@@ -295,49 +381,102 @@ const commentSchema = z
   .object({
     id: z.string(),
     parent_id: z.string().nullable(),
+    author_id: z.string().nullable(),
     legacy_author_name: z.string().nullable(),
     legacy_quote: z.string().nullable(),
     body: z.string(),
+    hidden_at: z.string().nullable(),
+    hidden_by_admin: z.boolean(),
     created_at: z.string(),
+    updated_at: z.string(),
     author: z.object({ username: z.string(), display_name: z.string() }).nullable(),
   })
   .transform((row) => ({
     id: row.id,
     parentId: row.parent_id,
+    authorId: row.author_id,
     name: row.author?.display_name ?? row.legacy_author_name ?? "Unknown",
     username: row.author?.username ?? null,
     quote: row.legacy_quote,
     body: row.body,
     createdAt: row.created_at,
+    /** The database changes this time only when the words change. */
+    edited: row.updated_at !== row.created_at,
+    hidden: row.hidden_by_admin ? ("admin" as const) : row.hidden_at ? ("author" as const) : null,
   }));
 export type Comment = z.output<typeof commentSchema>;
 
-const COMMENTS_SHOWN = 300;
+/** "Show more comments" adds this many. */
+export const COMMENTS_STEP = 100;
+/** The most rows that Supabase gives in one answer. */
+const ROWS = 1000;
 
-/** Comments, oldest first, each with its replies. A reply without its parent stands alone. */
-export async function readComments(postId: string) {
+/**
+ * The first comments, oldest first, each with its replies. A reply without its parent stands
+ * alone. A reply is always newer than its parent, so it never comes without it only because
+ * the list ends. `yours` are the reader's own comments after the end of the list: a new
+ * comment must never seem to be lost.
+ *
+ * Hidden comments are for the post's author and for who wrote them. The database keeps them
+ * from everybody else but the admin, who sees them in the admin tab (M8).
+ */
+export async function readComments(
+  post: { id: string; ownerId: string | null },
+  viewerId: string | null,
+  steps: number,
+) {
   const supabase = await client();
-  const answer = await supabase
-    .from("comments")
-    .select(
-      "id, parent_id, legacy_author_name, legacy_quote, body, created_at, author:profiles!comments_author_id_fkey(username, display_name)",
-    )
-    .eq("post_id", postId)
-    .is("hidden_at", null)
-    .order("created_at")
-    .order("id")
-    .limit(COMMENTS_SHOWN + 1);
-  const all = read("comments", z.array(commentSchema), answer);
-  return { threads: threads(all.slice(0, COMMENTS_SHOWN)), cut: all.length > COMMENTS_SHOWN };
+  const list = () => {
+    const query = supabase
+      .from("comments")
+      .select(
+        "id, parent_id, author_id, legacy_author_name, legacy_quote, body, hidden_at, hidden_by_admin, created_at, updated_at, author:profiles!comments_author_id_fkey(username, display_name)",
+      )
+      .eq("post_id", post.id);
+    if (!viewerId) return query.is("hidden_at", null);
+    return viewerId === post.ownerId ? query : query.or(`hidden_at.is.null,author_id.eq.${viewerId}`);
+  };
+  const wanted = steps * COMMENTS_STEP;
+  const starts = Array.from({ length: Math.ceil((wanted + 1) / ROWS) }, (_, i) => i * ROWS);
+  const answers = await Promise.all(
+    starts.map((from) =>
+      list()
+        .order("created_at")
+        .order("id")
+        .range(from, Math.min(from + ROWS - 1, wanted)),
+    ),
+  );
+  const found = answers.flatMap((answer) => read("comments", z.array(commentSchema), answer));
+  const shown = found.slice(0, wanted);
+  const more = found.length > wanted;
+
+  let yours: Comment[] = [];
+  if (more && viewerId) {
+    const answer = await list()
+      .eq("author_id", viewerId)
+      .gte("created_at", shown.at(-1)!.createdAt)
+      .order("created_at", { ascending: false })
+      .limit(COMMENTS_STEP);
+    const seen = new Set(shown.map(({ id }) => id));
+    yours = read("your comments", z.array(commentSchema), answer)
+      .filter(({ id }) => !seen.has(id))
+      .reverse();
+  }
+  return { threads: threads(shown), last: shown.at(-1)?.id ?? null, more, yours: threads(yours) };
 }
 
-export function threads(comments: Comment[]) {
+function threads(comments: Comment[]) {
   const ids = new Set(comments.map(({ id }) => id));
-  const isReply = ({ parentId }: Comment) => parentId !== null && ids.has(parentId);
-  return comments
-    .filter((comment) => !isReply(comment))
-    .map((comment) => ({ ...comment, replies: comments.filter(({ parentId }) => parentId === comment.id) }));
+  const replies = new Map<string, Comment[]>();
+  const alone: Comment[] = [];
+  for (const comment of comments) {
+    const { parentId } = comment;
+    if (parentId === null || !ids.has(parentId)) alone.push(comment);
+    else replies.set(parentId, [...(replies.get(parentId) ?? []), comment]);
+  }
+  return alone.map((comment) => ({ ...comment, replies: replies.get(comment.id) ?? [] }));
 }
+export type Thread = ReturnType<typeof threads>[number];
 
 // ---- people ------------------------------------------------------------------
 
@@ -367,3 +506,13 @@ export const readPerson = cache(async (by: "id" | "username", value: string) => 
   ).maybeSingle();
   return read("the profile", personSchema.nullable(), answer);
 });
+
+export type FollowCounts = { followers: number; following: number };
+
+/** Null when they cannot be read: the profile then does without them. */
+export async function readFollowCounts(personId: string): Promise<FollowCounts | null> {
+  const { data, error } = await (await client()).rpc("follow_counts", { p_profile_id: personId });
+  const row = z.array(z.object({ followers: z.number(), following: z.number() })).safeParse(data).data?.[0];
+  if (!row) console.error(`miniblogs: could not count followers (${error?.code || error?.message})`);
+  return row ?? null;
+}

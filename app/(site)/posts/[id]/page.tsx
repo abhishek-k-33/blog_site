@@ -3,22 +3,28 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { Avatar } from "@/components/avatar";
+import { ClapButton } from "@/components/clap-button";
+import { NewComment } from "@/components/comment";
 import { Comments } from "@/components/comments";
 import { MayFail } from "@/components/did-not-load";
 import { DeletePost } from "@/components/delete-post";
+import { FollowButton } from "@/components/follow-button";
 import { Icon } from "@/components/icon";
 import { LinkDots } from "@/components/link-dots";
 import { Bars, LoadingSheets } from "@/components/loading-sheets";
 import { Message } from "@/components/message";
 import { PostCard } from "@/components/post-card";
 import { isOnOneLine, PostSheet } from "@/components/post-sheet";
+import { Report } from "@/components/report";
+import { SaveButton } from "@/components/save-button";
 import { ShareButton } from "@/components/share-button";
 import { ShortTime } from "@/components/short-time";
-import { getViewer } from "@/lib/auth/viewer";
-import { idParam } from "@/lib/params";
+import { SignedIn } from "@/components/signed-in";
+import { getViewer, requestTime, type Viewer } from "@/lib/auth/viewer";
+import { idParam, pageParam, signInPath } from "@/lib/params";
 import { readingMinutes } from "@/lib/posts/card";
 import { hasWaitingChanges } from "@/lib/posts/own";
-import { readCounts, readMore, readPost, type Post } from "@/lib/posts/read";
+import { commentsAreOpen, readCounts, readMore, readPost, readReactions, type Post } from "@/lib/posts/read";
 import { postPreview } from "@/lib/preview";
 import { supabaseForRequest } from "@/lib/supabase/client";
 
@@ -38,20 +44,28 @@ export async function generateMetadata({ params }: PageProps<"/posts/[id]">): Pr
 
 export default async function PostPage({ params, searchParams }: PageProps<"/posts/[id]">) {
   const post = await findPost((await params).id);
-  const { news } = await searchParams;
-  const [viewer, counts, supabase] = await Promise.all([
-    getViewer(),
+  const query = await searchParams;
+  const viewer = await getViewer();
+  const [counts, supabase, siteOpen, yours] = await Promise.all([
     readCounts(post.id),
     supabaseForRequest(),
+    commentsAreOpen(),
+    viewer && readReactions(viewer.id, post),
   ]);
   const own = viewer !== null && viewer.id === post.ownerId;
+  const paused = Boolean(viewer?.pausedReason);
+  const everyone = post.seenBy === "everyone";
+  const open = everyone && siteOpen && !post.commentsClosed;
 
   const waiting = own && supabase !== null && (await hasWaitingChanges(supabase, post.id));
   const url = `/posts/${post.id}`;
 
   return (
     <>
-      <div className="reading">
+      {/* Another post or another account starts with new buttons and forms. Without this key,
+          React keeps what somebody typed or clapped, and it would go out in the next name. */}
+      <div key={`${viewer?.id ?? "nobody"} ${post.id}`} className="reading">
+        {viewer && <SignedIn userId={viewer.id} page={requestTime()} />}
         <div className="by">
           <Avatar name={post.author} />
           {post.username ? (
@@ -65,7 +79,24 @@ export default async function PostPage({ params, searchParams }: PageProps<"/pos
             <ShortTime value={post.publishedAt} />
             {!isOnOneLine(post) && `, ${readingMinutes(post.wordCount, post.textLength)} min`}
           </span>
-          {own && !viewer?.pausedReason && (
+          {everyone && post.ownerId && !own && !paused && (
+            <div className="mine">
+              {viewer ? (
+                <FollowButton
+                  userId={viewer.id}
+                  personId={post.ownerId}
+                  name={post.author}
+                  following={yours!.following}
+                  path={url}
+                />
+              ) : (
+                <Link className="btn" href={signInPath(url)}>
+                  Follow<span className="sr-only"> {post.author}</span>
+                </Link>
+              )}
+            </div>
+          )}
+          {own && !paused && (
             <div className="mine">
               <Link className="btn" href={`/edit/${post.id}`}>
                 Edit
@@ -83,7 +114,7 @@ export default async function PostPage({ params, searchParams }: PageProps<"/pos
         </div>
 
         <div className="min-w-0">
-          {own && news === "published" && (
+          {own && query.news === "published" && (
             <div className="mb-6">
               <Message>Your changes are public now.</Message>
             </div>
@@ -99,24 +130,63 @@ export default async function PostPage({ params, searchParams }: PageProps<"/pos
         </div>
 
         <ul className="acts">
-          <li className="act">
-            <Icon name="clap" />
-            {counts.claps} {counts.claps === 1 ? "clap" : "claps"}
+          <li>
+            {everyone && viewer && !paused ? (
+              <ClapButton userId={viewer.id} postId={post.id} mine={yours!.claps} total={counts.claps} />
+            ) : (
+              <SignInOr viewer={viewer} back={url} link={everyone} className={yours?.claps ? "on" : ""}>
+                <Icon name="clap" />
+                {counts.claps} {counts.claps === 1 ? "clap" : "claps"}
+              </SignInOr>
+            )}
           </li>
-          <li className="act">
-            <Icon name="talk" />
-            {counts.comments} {counts.comments === 1 ? "comment" : "comments"}
-          </li>
-          {post.seenBy === "everyone" && (
+          {post.seenBy !== "draft" && (
+            <li>
+              <a className="act" href="#comments">
+                <Icon name="talk" />
+                <span>
+                  {counts.comments}
+                  <span className="max-phone:sr-only"> {counts.comments === 1 ? "comment" : "comments"}</span>
+                </span>
+              </a>
+            </li>
+          )}
+          {everyone && viewer && !paused ? (
+            <li>
+              <SaveButton userId={viewer.id} postId={post.id} saved={yours!.saved} />
+            </li>
+          ) : (everyone && !viewer) || yours?.saved ? (
+            <li>
+              <SignInOr viewer={viewer} back={url} link className={`act-save ${yours?.saved ? "on" : ""}`}>
+                <Icon name="save" />
+                {yours?.saved ? "Saved" : "Save"}
+              </SignInOr>
+            </li>
+          ) : null}
+          {everyone && (
             <li>
               <ShareButton title={post.title} path={url} />
+            </li>
+          )}
+          {everyone && !own && !paused && (
+            <li className="act-report">
+              {viewer ? (
+                <Report userId={viewer.id} about="post" id={post.id} path={url} />
+              ) : (
+                <Link href={signInPath(url)}>
+                  Report<span className="sr-only"> this post</span>
+                </Link>
+              )}
             </li>
           )}
         </ul>
 
         {post.seenBy !== "draft" && (
           <section className="talk" aria-labelledby="comments">
-            <h2 id="comments">Comments</h2>
+            <h2 id="comments" tabIndex={-1}>
+              Comments
+            </h2>
+            <CommentTop post={post} viewer={viewer} open={open} siteOpen={siteOpen} />
             <MayFail>
               <Suspense
                 fallback={
@@ -125,7 +195,7 @@ export default async function PostPage({ params, searchParams }: PageProps<"/pos
                   </div>
                 }
               >
-                <Comments postId={post.id} />
+                <Comments post={post} viewer={viewer} open={open} steps={pageParam(query.comments)} />
               </Suspense>
             </MayFail>
           </section>
@@ -145,6 +215,65 @@ export default async function PostPage({ params, searchParams }: PageProps<"/pos
         </Suspense>
       </MayFail>
     </>
+  );
+}
+
+/** The same look for people who cannot use a button: a way to sign in, or only the words. */
+function SignInOr({
+  viewer,
+  back,
+  link,
+  className,
+  children,
+}: {
+  viewer: Viewer | null;
+  back: string;
+  link: boolean;
+  className: string;
+  children: React.ReactNode;
+}) {
+  if (viewer || !link) return <span className={`act ${className}`}>{children}</span>;
+  return (
+    <Link className={`act ${className}`} href={signInPath(back)}>
+      {children}
+    </Link>
+  );
+}
+
+/** The form for a new comment, or why there is none. */
+function CommentTop({
+  post,
+  viewer,
+  open,
+  siteOpen,
+}: {
+  post: Post;
+  viewer: Viewer | null;
+  open: boolean;
+  siteOpen: boolean;
+}) {
+  if (open && viewer && !viewer.pausedReason) {
+    return <NewComment userId={viewer.id} postId={post.id} />;
+  }
+  return (
+    <p className="comment-top">
+      {post.seenBy !== "everyone" ? (
+        "Nobody can comment while this post is not public."
+      ) : !siteOpen ? (
+        "Comments are closed on the whole site right now."
+      ) : post.commentsClosed ? (
+        "Comments are closed for this post."
+      ) : viewer ? (
+        "Your account is paused, so you cannot comment."
+      ) : (
+        <>
+          <Link className="link" href={signInPath(`/posts/${post.id}#comments`)}>
+            Sign in
+          </Link>{" "}
+          to add a comment.
+        </>
+      )}
+    </p>
   );
 }
 

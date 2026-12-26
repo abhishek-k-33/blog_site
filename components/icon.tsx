@@ -26,16 +26,22 @@ const PATHS = {
   ),
   clap: (
     <>
-      <g transform="translate(6.7 11.6) rotate(14) scale(1.06)">
+      <g className="paw paw-left" transform="translate(6.7 11.6) rotate(14) scale(1.06)">
         <path d={PAW} />
       </g>
-      <g transform="translate(17.3 11.6) rotate(-14) scale(-1.06 1.06)">
+      <g className="paw paw-right" transform="translate(17.3 11.6) rotate(-14) scale(-1.06 1.06)">
         <path d={PAW} />
       </g>
       <path d="M12 1.8V4.2M8.2 2.3 9.2 4.3M15.8 2.3 14.8 4.3" />
     </>
   ),
   talk: <path d="M4.2 4.3 19.7 4 20.1 15.8 11.6 16.1 7.2 20.3 7 16.2 3.9 16Z" />,
+  save: (
+    <>
+      <path d="M4.2 3.8 19.9 3.6 20.1 13.6 13.5 20.3 4 20.4Z" />
+      <path d="M20.1 13.6 13.7 13.8 13.5 20.3" />
+    </>
+  ),
   share: (
     <>
       <path d="M12.1 15V3.7M7.8 7.7 12.1 3.5 16.3 7.8" />

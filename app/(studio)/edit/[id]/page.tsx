@@ -55,8 +55,8 @@ export default async function EditPage({ params }: PageProps<"/edit/[id]">) {
   }
   return (
     <Writer
-      // Another post is another editor, never the same one with new words.
-      key={post.id}
+      // Another post or account is another editor, never the same one with new words.
+      key={`${viewer.id} ${post.id}`}
       userId={viewer.id}
       drawn={randomUUID()}
       post={{ id: post.id, version, published, waiting, comments }}

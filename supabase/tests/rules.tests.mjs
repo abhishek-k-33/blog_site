@@ -432,6 +432,20 @@ check("views count once per visitor", async () => {
 check("views are not counted yet: nobody may add any", async () => {
     for (const who of ["anon", bob, owner]) await refused(who, `select blog.record_view('${LEGACY}', 'visitor-one')`);
 });
+check("a batch of claps that is sent again counts once, in any order", async () => {
+    const clap = (n, batch) => value(ann, `select blog.add_claps('${PUBLIC}', ${n}, '${uid(batch)}')`);
+    assert.equal(await clap(3, 1), "3");
+    assert.equal(await clap(5, 2), "8");
+    assert.equal(await clap(3, 1), "8");
+    assert.equal(await clap(5, 2), "8");
+    assert.equal(await clap(2, 3), "10");
+    await refused(ann, `select blog.add_claps('${PUBLIC}', 1, null)`, "22023");
+    // Each person and each post has its own list.
+    assert.equal(await value(bob, `select blog.add_claps('${PUBLIC}', 1, '${uid(1)}')`), "4");
+    assert.equal(await value(ann, `select blog.add_claps('${LEGACY}', 1, '${uid(1)}')`), "1");
+    for (let i = 0; i < 60; i++) await value(ann, `select blog.add_claps('${PUBLIC}', 1)`);
+    assert.equal(await value(ann, `select cardinality(batches) from blog.claps where post_id = '${PUBLIC}'`), "50");
+});
 check("a comment that is sent twice is there once", async () => {
     const add = `insert into blog.comments (id, post_id, body) values ('${cid(9)}', '${PUBLIC}', 'once')`;
     await allowed(bob, add, 1);
