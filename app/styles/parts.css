@@ -114,6 +114,34 @@ a.sheet:hover {
 .tabs .dots-late {
   margin-left: 6px;
 }
+/* Along the top of the window while the next page is on its way. */
+.loading-line {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  height: 5px;
+  border-bottom: 1.5px solid var(--line);
+  background: var(--amber);
+  pointer-events: none;
+  animation: appear 0s 0.12s both;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading-line {
+    transform-origin: left;
+    animation:
+      appear 0s 0.12s both,
+      fill-up 6s 0.12s cubic-bezier(0.1, 0.8, 0.2, 1) both;
+  }
+}
+/* Never quite full: nobody knows how long a page takes. */
+@keyframes fill-up {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.94);
+  }
+}
 .icon-btn {
   display: inline-grid;
   place-items: center;

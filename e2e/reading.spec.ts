@@ -465,3 +465,34 @@ test("a picture or link in a post cannot sign anybody in or out", async ({ reque
   expect(await asked("document", "cross-site")).toBe(307);
   expect(await asked("document", "none")).toBe(307);
 });
+
+test("a line at the top shows that the next page is on its way", async ({ page }) => {
+  const line = page.locator(".loading-line");
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  await page.goto("/about");
+  await expect(page.getByRole("heading", { name: "About miniblogs" })).toBeVisible();
+  await expect(line).toHaveCount(0);
+
+  await page.route("**/privacy*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const link = page
+    .getByRole("navigation", { name: "About this site" })
+    .getByRole("link", { name: "Privacy" });
+  await link.click();
+  await expect(line).toBeVisible();
+  letGo();
+  await expect(page).toHaveURL("/privacy");
+  await expect(line).toHaveCount(0);
+
+  // A link to the page you are on: no page comes, so no line may stay behind.
+  await link.click();
+  await page.waitForTimeout(400);
+  await expect(line).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL("/about");
+  await expect(line).toHaveCount(0);
+});
