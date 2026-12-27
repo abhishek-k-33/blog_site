@@ -88,16 +88,26 @@ test("an old comment that was only clapped does not look edited", async () => {
     assert.equal(r.rows[0][1], "0");
 });
 test("follows, bookmarks and responses are copied where both sides exist", async () => {
-    assert.deepEqual(await rows("select follower_id, following_id from blog.follows"), [[user(1), user(2)]]);
-    assert.deepEqual(await rows("select user_id, post_id from blog.bookmarks"), [[user(1), post(3)]]);
+    assert.deepEqual(await rows("select follower_id, following_id from blog.follows order by 1"), [[user(1), user(2)], [user(2), user(1)]]);
+    assert.deepEqual(await rows("select user_id, post_id from blog.bookmarks order by 1"), [[user(1), post(3)], [user(2), post(1)]]);
     assert.deepEqual(await rows(`select id, body, coalesce(parent_id::text, ''), coalesce(author_id::text, legacy_author_name), hidden_at is not null
-        from blog.comments order by id`), [
+        from blog.comments where post_id <> '${post(1)}' order by id`), [
         [reply(1), "Top & first", "", user(2), "f"],
         [reply(2), "Reply", reply(1), "Gone", "f"],
         [reply(3), "Deep reply", reply(1), user(2), "f"],
         [reply(4), "Hidden one", "", user(2), "t"],
         [reply(5), "Under closed post", "", user(2), "t"],
     ]);
+});
+test("what was only in system rows of the old site is copied too, and the real tables win", async () => {
+    const only = "e0000000-0000-4000-8000-0000000000aa";
+    assert.deepEqual(await rows(`select id = '${only}', body, coalesce(parent_id::text, ''), coalesce(author_id::text, legacy_author_name)
+        from blog.comments where post_id = '${post(1)}' order by parent_id nulls first`), [
+        ["t", "Only in the system row", "", user(2)],
+        ["f", "Its reply", only, "Guest"],
+    ]);
+    assert.deepEqual(await rows(`select created_at = '2026-01-02T03:04:05Z' from blog.comments where id = '${only}'
+        union all select created_at = '2026-01-02T03:04:05Z' from blog.follows where follower_id = '${user(2)}'`), [["t"], ["t"]]);
 });
 test("a private author's copied post stays private", async () => {
     await db.must("begin");
@@ -108,7 +118,7 @@ test("a private author's copied post stays private", async () => {
 test("the report gives counts and lists posts without an owner", () => {
     const lines = report.trim().split("\n");
     assert.ok(lines.includes("Real old posts|5|"), report);
-    assert.ok(lines.includes("System rows skipped|2|"));
+    assert.ok(lines.includes("System rows skipped|5|"));
     assert.ok(lines.includes("Posts added in this run|5|"));
     assert.deepEqual(lines.filter((l) => l.startsWith("Post without a known owner")).map((l) => l.split("|")[2]), [post(3), post(4), post(5)]);
     assert.ok(!report.includes("@"));

@@ -183,7 +183,7 @@ Pictures that old posts need are not in the list. Remove the files in Dashboard,
 - An owner is linked only when the old post has the id of an existing account. The other posts are listed at the end; the admin can link them later. If an account is deleted, the posts that the admin linked later stay, without an owner, because they keep the old author's name. Posts that were linked by the copy itself have no such name, and are deleted with the account.
 - Emails and phone numbers are not copied. The old site sometimes hid the author's email inside a post; that is removed from the copy.
 - Not copied: claps on responses, view details (only the total), profile cover, location and links, and profile pictures stored as raw data.
-- The old site could also keep follows, bookmarks, responses and profiles inside `__SYSTEM_` rows of `posts`. Those rows are skipped. Before launch, check whether they hold anything the real tables do not.
+- The old site could also keep follows, bookmarks and responses as JSON inside `__SYSTEM_` rows of `posts`. These are copied too, once each. The rows for profiles and view details are skipped: at the rehearsal the profiles were the same as in the real table.
 
 ## Adding a migration later
 
