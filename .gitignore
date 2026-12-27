@@ -35,3 +35,6 @@ bookmarks.json
 responses.json
 5.2+JSON/
 public/preview-*.html
+
+# Supabase command line tool
+supabase/.temp/
