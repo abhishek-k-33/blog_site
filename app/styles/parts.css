@@ -287,6 +287,27 @@ a.sheet:hover {
   font-size: var(--t1);
   color: var(--muted);
 }
+.bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bottom-row nav {
+  display: flex;
+  gap: 24px;
+}
+.bottom-row a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+.bottom-row a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
 
 @media (min-width: 901px) {
   .only-small {

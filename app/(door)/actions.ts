@@ -7,6 +7,7 @@ import {
   isTooMany,
   isUnreachable,
   LINK_PROBLEMS,
+  nameProblem,
   passwordProblem,
   signInProblem,
   TOO_MANY,
@@ -19,7 +20,6 @@ import {
   nameInput,
   newPasswordInput,
   readForm,
-  RESERVED_MESSAGE,
   signInInput,
   signUpInput,
 } from "@/lib/auth/inputs";
@@ -205,14 +205,8 @@ export async function chooseName(_: FormState, form: FormData): Promise<FormStat
     .update({ username, display_name: displayName })
     .eq("id", viewer.id)
     .select("id");
-  if (error?.code === "23505") {
-    return { values, errors: { username: `Someone already has "${username}". Try another.` } };
-  }
-  if (error?.code === "23514") {
-    return error.message.includes("reserved")
-      ? { values, errors: { username: RESERVED_MESSAGE } }
-      : { values, message: "This name cannot be used. Try another." };
-  }
+  const wrong = error && nameProblem(error, username);
+  if (wrong) return { values, ...wrong };
   if (error || data.length === 0) {
     log("saving a name", error ?? { code: "no row" });
     return { values, message: "We could not save your name. Try again in a minute." };

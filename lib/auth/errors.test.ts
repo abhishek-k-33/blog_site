@@ -4,6 +4,7 @@ import {
   isEmailLimit,
   isTooMany,
   linkProblemText,
+  nameProblem,
   passwordProblem,
   signInProblem,
 } from "./errors";
@@ -43,4 +44,11 @@ it("never shows text from the address bar", () => {
   for (const value of ["Call this number", "toString", "__proto__", ["expired"], undefined]) {
     expect(linkProblemText(value)).toBeNull();
   }
+});
+
+it("explains why the database refused a name, and leaves other problems alone", () => {
+  expect(nameProblem({ code: "23505" }, "moth")?.errors?.username).toContain('"moth"');
+  expect(nameProblem({ code: "23514", message: "profiles_username_reserved" }, "x")?.errors).toBeDefined();
+  expect(nameProblem({ code: "23514", message: "other check" }, "x")?.message).toMatch(/cannot be used/);
+  expect(nameProblem({ code: "57014" }, "x")).toBeNull();
 });

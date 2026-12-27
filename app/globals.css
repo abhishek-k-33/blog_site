@@ -22,6 +22,7 @@
 @import "./styles/post.css" layer(components);
 @import "./styles/write.css" layer(components);
 @import "./styles/reactions.css" layer(components);
+@import "./styles/settings.css" layer(components);
 
 @layer base {
   html {

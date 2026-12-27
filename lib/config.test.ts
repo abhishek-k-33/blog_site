@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readConfig } from "./config";
+import { readConfig, readServiceKey } from "./config";
 import { isSecretKey } from "./secret-key";
 
 const jwt = (payload: object) =>
@@ -43,4 +43,22 @@ describe("readConfig", () => {
       expect(JSON.stringify(result)).not.toContain(key);
     },
   );
+});
+
+describe("readServiceKey", () => {
+  const read = (key?: string) => readServiceKey({ SUPABASE_SERVICE_ROLE_KEY: key });
+  it("takes both kinds of secret key, also with a line break in them", () => {
+    expect(read(" sb_secret_\nabc ")).toBe("sb_secret_abc");
+    const old = jwt({ role: "service_role" });
+    expect(read(old)).toBe(old);
+  });
+  it.each([
+    undefined,
+    "",
+    "your-secret-key",
+    "sb_publishable_abc",
+    "sb_secret_",
+    jwt({ role: "anon" }),
+    "a.b.c",
+  ])("counts %s as missing", (key) => expect(read(key)).toBeNull());
 });

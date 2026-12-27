@@ -18,8 +18,9 @@ This branch is version 2, a full rebuild. The old site is on `main` and stays on
 - Making an account with email or Google, signing in and out, getting a new password
 - Choosing your username
 - Light and dark theme
+- Settings: change your name, username, email and password, make your profile private, download your data, or delete your account
 
-Next: settings, privacy, a copy of your data, and deleting your account.
+Next: the admin tab.
 
 ## Run it on your computer
 
@@ -54,6 +55,8 @@ The command also prints the address where emails arrive. Ctrl+C stops everything
 | `/profile/<username>` | A person and their posts. A private profile shows only the name |
 | `/search?q=<words>` | Search in titles and posts |
 | `/me`, `/me/drafts`, `/me/saved` | Your own posts and drafts, and the posts you saved |
+| `/settings` | Your name, privacy, email, password, data, and deleting your account |
+| `/about`, `/privacy` | What the site is, and what it stores |
 | `/write` | The editor, empty. After the first save the address becomes `/edit/<id>` |
 | `/edit/<id>` | The editor with your own post. Everybody else gets "not here" |
 | `/edit/<id>/preview` | Your post as readers will see it. Only for you |
@@ -101,9 +104,17 @@ Before the first browser test: `pnpm exec playwright install chromium`. The brow
 - Hidden comments are only sent to the author of the post and to the person who wrote them.
 - Limits: 20 comments in 10 minutes, 20 reports a day, 2000 characters for a comment.
 
+## How settings work
+
+- A new email address must be confirmed with a link in both mailboxes, the old one and the new one. The page says after each link what is done and what is not.
+- Changing the email or the password needs the current password. People who only use Google have none, so they see no button for it.
+- "Download my data" gives one file. It is read with your own rights. If one part cannot be read, there is no file at all, never half a file.
+- Deleting an account: first the pictures, then the login and everything in the database in one step, then one more look for pictures that came late. If it stops halfway, the account is still there and you can try again. Old posts that keep the name of an old author stay, with their pictures: those came without a known account and were linked later. Old posts that were copied for a known account go like any other post. The tables of the first site are never touched.
+- People who only use Google sign in with Google again before they delete. That new login must be of the same account and at most 10 minutes old, and coming back deletes nothing until the button is pressed.
+
 ## Safety rules
 
-- Only the server reads and writes data in Supabase, with the public key. No key is ever sent to a page. A test checks every page and script.
+- Only the server reads and writes data in Supabase, with the public key. The one exception is deleting an account, which needs the secret key (`lib/supabase/secret.ts`). No key is ever sent to a page. A test checks every page and script.
 - If a secret key is put in the place of the public one, sign-in stays off.
 - The text of a post is cleaned every time it is shown (`lib/posts/html.ts`), because anyone with an account could send any HTML to the database.
 - Everything that changes something asks who is signed in, and refuses requests from other websites. It also refuses when another account signed in since the page was opened.

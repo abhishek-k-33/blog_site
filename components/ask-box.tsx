@@ -8,6 +8,10 @@ import { Modal } from "./modal";
 type Props = {
   title: string;
   children: React.ReactNode;
+  /** Something to fill in first, between the words and the buttons. */
+  fields?: React.ReactNode;
+  /** The second button deletes nothing, so it is a normal one. */
+  harmless?: boolean;
   /** The safe answer: focused first, and what Escape means. */
   keep: string;
   /** The answer that cannot be taken back, and its words while it is on its way. */
@@ -21,7 +25,8 @@ type Props = {
 };
 
 /** Asks before something is gone for good. It is open for as long as it is on the page. */
-export function AskBox({ title, children, keep, go, busyText, onGo, onClose, onNoWayBack }: Props) {
+export function AskBox(props: Props) {
+  const { title, children, fields, keep, go, harmless, busyText, onGo, onClose, onNoWayBack } = props;
   const safe = useRef<HTMLButtonElement>(null);
   const id = useId();
   const [busy, setBusy] = useState(false);
@@ -50,6 +55,18 @@ export function AskBox({ title, children, keep, go, busyText, onGo, onClose, onN
       <section className="sheet ask">
         <h2 id={`${id}-title`}>{title}</h2>
         <div id={`${id}-text`}>{children}</div>
+        {fields && (
+          <form
+            className="mt-5"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run();
+            }}
+          >
+            {fields}
+          </form>
+        )}
         {problem && (
           <div className="mt-4">
             <Message tone="error">{problem}</Message>
@@ -65,7 +82,12 @@ export function AskBox({ title, children, keep, go, busyText, onGo, onClose, onN
           >
             {keep}
           </button>
-          <button type="button" className="btn btn-danger" aria-disabled={busy || undefined} onClick={run}>
+          <button
+            type="button"
+            className={harmless ? "btn" : "btn btn-danger"}
+            aria-disabled={busy || undefined}
+            onClick={run}
+          >
             {busy ? busyText : go}
             {busy && <span className="dots" aria-hidden="true" />}
           </button>

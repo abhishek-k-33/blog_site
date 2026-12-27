@@ -4,16 +4,19 @@ import { z } from "zod";
 import { safeNext } from "./safe-next";
 
 /**
- * What this browser is in the middle of: signing up, resetting a password or going
- * through Google. Kept in a short-lived cookie that scripts cannot read, so the
+ * What this browser is in the middle of: signing up, resetting a password, going
+ * through Google, changing the email address, or proving with Google who wants to delete
+ * their account. Kept in a short-lived cookie that scripts cannot read, so the
  * address in emails is always exactly /auth/callback (Supabase compares it with its
  * allowed list) and no email address ends up in a URL.
  * The visitor can change their own cookie, so it is only ever a convenience.
  */
 const COOKIE = "flow";
 const schema = z.object({
-  kind: z.enum(["signup", "reset", "google"]),
+  kind: z.enum(["signup", "reset", "google", "email", "delete"]),
   email: z.string().max(254).optional(),
+  /** The account that asked, for "delete". */
+  user: z.uuid().optional(),
   next: z.string().transform(safeNext).default("/"),
   sentAt: z.number().default(0),
 });
@@ -30,8 +33,12 @@ export function parseFlow(value: string | undefined): Flow | null {
 
 /** Supabase sends one address at most one email a minute. */
 const WAIT_MS = 60_000;
+const justSent = (flow: Flow, now: number) => now - flow.sentAt < WAIT_MS && now >= flow.sentAt;
 export const mustWait = (flow: Flow | null, email: string, now: number) =>
-  flow?.email === email && now - flow.sentAt < WAIT_MS && now >= flow.sentAt;
+  flow?.email === email && justSent(flow, now);
+/** The same for changing the address: one email a minute for each account, whatever the new address. */
+export const mustWaitToChange = (flow: Flow | null, now: number) =>
+  flow?.kind === "email" && justSent(flow, now);
 
 export const readFlow = async () => parseFlow((await cookies()).get(COOKIE)?.value);
 

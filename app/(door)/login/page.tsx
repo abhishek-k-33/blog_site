@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Door } from "@/components/door";
 import { Message } from "@/components/message";
 import { SignInIsOff } from "@/components/sign-in-is-off";
-import { linkProblemText } from "@/lib/auth/errors";
+import { EMAIL_HALF, linkProblemText } from "@/lib/auth/errors";
 import { safeNext } from "@/lib/auth/safe-next";
 import { getViewer } from "@/lib/auth/viewer";
 import { supabaseConfig } from "@/lib/config";
@@ -31,6 +31,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
                 " Sign in: if your email is not confirmed yet, you can get a new link."}
             </Message>
           )}
+          {query.news === "email-half" && <Message>{EMAIL_HALF}</Message>}
           <SignInForm next={next} />
           <GoogleButton next={next} />
           <p>

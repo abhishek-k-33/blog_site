@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { linkFor, newEmail, newPerson, signIn, signUp, stack } from "./helpers";
+import { axeProblems, linkFor, newEmail, newPerson, signIn, signUp, stack } from "./helpers";
 
 type State = Awaited<ReturnType<BrowserContext["storageState"]>>;
 const states: Record<"out" | "unconfirmed" | "unnamed" | "reset" | "in" | "mossy", State | undefined> = {
@@ -43,6 +42,11 @@ const PAGES: { path: string; as: keyof typeof states; status?: number }[] = [
   { path: `${edit(14)}/preview`, as: "mossy" },
   { path: `${post(8)}/published`, as: "mossy" },
   { path: post(14), as: "mossy" }, // your own, with Edit and Delete
+  { path: "/settings", as: "mossy" },
+  { path: "/settings", as: "unnamed" },
+  { path: "/about", as: "out" },
+  { path: "/privacy", as: "out" },
+  { path: "/privacy", as: "in" },
   { path: "/search", as: "out" },
   { path: "/search?q=door", as: "out" },
   { path: "/search?q=paper+boats", as: "out" },
@@ -95,31 +99,6 @@ test.beforeAll(async ({ browser }) => {
   });
 });
 
-/**
- * axe cannot see paper drawn with border-image: it compares text on amber paper with the
- * desk behind it. For those texts we check the ink colour instead (10.5 to 1 on amber,
- * DESIGN.md part 2). Every other rule, and contrast everywhere else, is left to axe.
- */
-async function axeProblems(page: Page): Promise<string[]> {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  const found: string[] = [];
-  for (const { id, nodes } of violations) {
-    for (const { target, html } of nodes) {
-      const inkOnAmber =
-        id === "color-contrast" &&
-        (await page.locator(String(target[0])).evaluate((el) => {
-          const paper = el.closest(".btn, .sheet");
-          return (
-            Boolean(paper?.matches(".btn-strong, .sheet-amber")) &&
-            getComputedStyle(el).color === "rgb(30, 24, 19)"
-          );
-        }));
-      if (!inkOnAmber) found.push(`${id}: ${html}`);
-    }
-  }
-  return found;
-}
-
 for (const { path: address, as, status = 200 } of PAGES) {
   test(`${address} (${as}): fits, passes axe, clean console, in both themes`, async ({ browser }) => {
     for (const colorScheme of ["light", "dark"] as const) {
@@ -149,7 +128,11 @@ for (const { path: address, as, status = 200 } of PAGES) {
         const small = await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>("a, button, input:not([type=hidden])")]
             .filter((el) => el.offsetParent && !el.matches("p a, .link"))
-            .map((el) => ({ name: el.outerHTML.slice(0, 80), box: el.getBoundingClientRect() }))
+            // The whole row of a tick box can be pressed (DESIGN.md, part 6).
+            .map((el) => ({
+              name: el.outerHTML.slice(0, 80),
+              box: (el.closest("label.check") ?? el).getBoundingClientRect(),
+            }))
             .filter(({ box }) => box.width < 44 || box.height < 44)
             .map(({ name }) => name),
         );

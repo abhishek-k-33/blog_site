@@ -13,6 +13,7 @@ import {
   signUp,
   sql,
   stack,
+  stopAtGoogle,
 } from "./helpers";
 
 const alert = (page: Page) => page.getByRole("main").getByRole("alert");
@@ -218,6 +219,19 @@ test("old and used links explain themselves", async ({ page, browser }) => {
   }
 });
 
+test("a link opened late still confirms the address, and says so", async ({ page }) => {
+  const email = newEmail();
+  await signUp(page, email);
+  // The code for signing in is good for five minutes only, the link itself for longer.
+  sql("update auth.flow_state set created_at = now() - interval '10 minutes'");
+  await page.goto(await linkFor(email));
+  await expect(page).toHaveURL("/login?problem=late#top");
+  await expect(alert(page)).toContainText("that worked: sign in now");
+  await expectNoSession(page);
+  await signIn(page, email);
+  await expect(page).toHaveURL(/choose-name/);
+});
+
 test("a link opened in another browser still confirms the address", async ({ page, browser }) => {
   const email = newEmail();
   await signUp(page, email);
@@ -404,21 +418,19 @@ test("sign-out needs a real form post from this site", async ({ page }) => {
 });
 
 test("Google: the button starts the right login request", async ({ page }) => {
-  // No real Google here: the test browser cannot reach the internet, so the trip ends at Google's address.
-  const seen: URL[] = [];
-  page.on("request", (request) => seen.push(new URL(request.url())));
+  // No real Google here: the trip ends at the address that the login server sends people to.
+  const trip = await stopAtGoogle(page);
   await page.goto("/login?next=%2Fwrite");
   await page.getByRole("button", { name: "Continue with Google" }).click();
-  await expect.poll(() => seen.some((url) => url.host === "accounts.google.com")).toBe(true);
+  const { start, google } = await trip.arrived();
 
-  const start = seen.find((url) => url.pathname === "/auth/v1/authorize")!;
   expect(start.origin).toBe(stack.gateway);
   expect(Object.fromEntries(start.searchParams)).toMatchObject({
     provider: "google",
     redirect_to: "http://localhost:54420/auth/callback",
     code_challenge_method: "s256",
   });
-  const google = seen.find((url) => url.host === "accounts.google.com")!;
+  expect(google.origin).toBe("https://accounts.google.com");
   expect(google.searchParams.get("client_id")).toBe("test-client");
   expect(google.searchParams.get("redirect_uri")).toBe(`${stack.gateway}/auth/v1/callback`);
 
