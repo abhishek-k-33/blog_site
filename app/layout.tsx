@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { Suspense } from "react";
+import { LoadingLine } from "@/components/loading-line";
 import { siteOrigin } from "@/lib/site-origin";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { fontVariables } from "./fonts";
@@ -37,7 +39,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     // The theme button changes data-theme in the browser, so React must not mind a difference.
     <html lang="en" data-theme={await theme()} className={fontVariables} suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        <Suspense>
+          <LoadingLine />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }
