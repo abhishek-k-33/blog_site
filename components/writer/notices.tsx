@@ -8,7 +8,7 @@ import type { Draft } from "@/lib/writing/draft";
 
 type Box = { title: string; children: React.ReactNode; buttons?: React.ReactNode; urgent?: boolean };
 
-export const Notice = ({ title, children, buttons, urgent }: Box) => (
+const Notice = ({ title, children, buttons, urgent }: Box) => (
   <section className="sheet studio-notice" role={urgent ? "alert" : undefined} aria-label={title}>
     <h2>{title}</h2>
     <div>{children}</div>
@@ -21,6 +21,25 @@ const Do = ({ onClick, children }: ButtonProps) => (
   <button type="button" className="btn" onClick={onClick}>
     {children}
   </button>
+);
+
+type LossyProps = { id: string; published: boolean; onEdit: () => void };
+
+export const LossyNotice = ({ id, published, onEdit }: LossyProps) => (
+  <Notice
+    title="Some parts of this post cannot be edited"
+    buttons={
+      <>
+        <Do onClick={onEdit}>Edit anyway</Do>
+        <a className="btn" href={`/posts/${id}`}>
+          Leave it as it is
+        </a>
+      </>
+    }
+  >
+    It was made with an older editor. If you change it here, those parts get simpler or go away.
+    {published && " Readers see the old one until you publish."}
+  </Notice>
 );
 
 type ProblemProps = {
