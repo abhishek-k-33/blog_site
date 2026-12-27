@@ -6,16 +6,16 @@ import { safeNext } from "./safe-next";
 /**
  * What this browser is in the middle of: signing up, resetting a password, going
  * through Google, changing the email address, or proving with Google who wants to delete
- * their account. Kept in a short-lived cookie that scripts cannot read, so the
+ * their account or add a phone for two-step login. Kept in a short-lived cookie that scripts cannot read, so the
  * address in emails is always exactly /auth/callback (Supabase compares it with its
  * allowed list) and no email address ends up in a URL.
  * The visitor can change their own cookie, so it is only ever a convenience.
  */
 const COOKIE = "flow";
 const schema = z.object({
-  kind: z.enum(["signup", "reset", "google", "email", "delete"]),
+  kind: z.enum(["signup", "reset", "google", "email", "delete", "phone"]),
   email: z.string().max(254).optional(),
-  /** The account that asked, for "delete". */
+  /** The account that asked, for "delete" and "phone". */
   user: z.uuid().optional(),
   next: z.string().transform(safeNext).default("/"),
   sentAt: z.number().default(0),

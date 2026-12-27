@@ -2,6 +2,8 @@
 
 import type { AuthError } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
+import { getAdmin } from "@/lib/admin/account";
+import { codePath } from "@/lib/admin/address";
 import {
   isEmailLimit,
   isTooMany,
@@ -9,6 +11,7 @@ import {
   LINK_PROBLEMS,
   nameProblem,
   passwordProblem,
+  SECOND_STEP,
   signInProblem,
   TOO_MANY,
   UNREACHABLE,
@@ -24,7 +27,8 @@ import {
   signUpInput,
 } from "@/lib/auth/inputs";
 import { safeNext } from "@/lib/auth/safe-next";
-import { afterSignIn, cameToResetPassword, getViewer, signUpsClosed, viewerOf } from "@/lib/auth/viewer";
+import { afterSignIn, cameToResetPassword, getViewer, viewerOf } from "@/lib/auth/viewer";
+import { siteSettings } from "@/lib/site-settings";
 import { siteOrigin } from "@/lib/site-origin";
 import { supabaseForRequest, type Client } from "@/lib/supabase/client";
 
@@ -86,7 +90,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const { email, password } = input.data;
   const next = safeNext(form.get("next"));
   if (mustWait(await readFlow(), email, Date.now())) redirect("/check-email");
-  if (await signUpsClosed(supabase)) return { values, message: LINK_PROBLEMS.closed };
+  if (!(await siteSettings()).signUpsOpen) return { values, message: LINK_PROBLEMS.closed };
 
   const { data, error } = await atLeastOneSecond(
     supabase.auth.signUp({ email, password, options: { emailRedirectTo: await callbackUrl() } }),
@@ -170,6 +174,10 @@ export async function setNewPassword(_: FormState, form: FormData): Promise<Form
     const passwordError = passwordProblem(error);
     if (passwordError) return { errors: { password: passwordError } };
     if (isTooMany(error)) return { message: TOO_MANY };
+    if (error.code === "insufficient_aal") {
+      if (await getAdmin()) redirect(codePath("/new-password"));
+      return { message: SECOND_STEP };
+    }
     log("new password", error);
     return { message: isUnreachable(error) ? UNREACHABLE : "That did not work. Ask for a new link." };
   }

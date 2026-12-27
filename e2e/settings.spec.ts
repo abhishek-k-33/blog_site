@@ -1,22 +1,32 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
+  addComment,
+  addGooglePerson,
   addPerson,
+  addPicture,
   addPost,
   axeProblems,
+  breakIt,
+  comeBackAs,
+  DOT,
   expectSignedIn,
   expectSignedOut,
   inNewBrowser,
   linkFor,
   mailsTo,
+  mend,
   newEmail,
   newUsername,
+  pictureStatus,
   SAMPLE_PASSWORD,
+  session,
   signIn,
   sql,
   stack,
   stopAtGoogle,
+  tokenOf,
 } from "./helpers";
 
 type Person = ReturnType<typeof addPerson>;
@@ -39,57 +49,12 @@ const status = (page: Page, text: string | RegExp) =>
 const problem = (page: Page, text: string | RegExp) =>
   expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
 
-/** Everything the browser knows about its login. */
-const session = async (context: BrowserContext) =>
-  (await context.cookies())
-    .filter(({ name }) => /^session(\.\d)?$/.test(name))
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map(({ value }) => value)
-    .join("");
-async function tokenOf(page: Page): Promise<string> {
-  const value = (await session(page.context())).replace("base64-", "");
-  return JSON.parse(Buffer.from(value, "base64url").toString()).access_token;
-}
-
 const exists = (person: Person) => sql(`select count(*) from auth.users where id = '${person.id}'`) === "1";
 const sessionsOf = (person: Person) =>
   Number(sql(`select count(*) from auth.sessions where user_id = '${person.id}'`));
 
-/** Makes the login server, the data API or the storage fail, until mended. */
-const breakIt = (what: { method: string; path: string; skip?: number; status?: number }) =>
-  fetch(`${stack.gateway}/trouble`, { method: "POST", body: JSON.stringify(what) });
-const mend = () => fetch(`${stack.gateway}/trouble`, { method: "POST" });
 test.afterEach(async () => void (await mend()));
 
-const DOT = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-  "base64",
-);
-/** Adds a picture with the rights of the person, like the editor does. Gives its name. */
-async function addPicture(page: Page, post: string) {
-  const name = `${post}/${randomUUID()}.png`;
-  const answer = await fetch(`${stack.gateway}/storage/v1/object/post-pictures/${name}`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${await tokenOf(page)}`,
-      apikey: stack.keys.anon,
-      "content-type": "image/png",
-    },
-    body: DOT,
-  });
-  expect(answer.status, await answer.text()).toBe(200);
-  return name;
-}
-/** Asks the storage itself, so no copy on the way can answer. */
-const pictureStatus = async (name: string) =>
-  (await fetch(`${stack.gateway}/storage/v1/object/public/post-pictures/${name}`)).status;
-
-const addComment = (post: string, author: Person, body: string, parent?: string) => {
-  const id = randomUUID();
-  sql(`insert into blog.comments (id, post_id, parent_id, author_id, body)
-       values ('${id}', '${post}', ${parent ? `'${parent}'` : "null"}, '${author.id}', '${body}')`);
-  return id;
-};
 /** A post from the first version of the site, linked to an account. */
 const makeOld = (post: string) =>
   sql(`update blog.posts set legacy_author_name = 'Old Name', imported = true where id = '${post}'`);
@@ -833,33 +798,83 @@ test("pressed in two tabs at once: one account gone, no error", async ({ page, c
     await box(tab).getByLabel("Your password").fill(SAMPLE_PASSWORD);
   }
   await Promise.all([deleteForGood(page).click(), deleteForGood(second).click()]);
-  // Whoever comes last is told either that it is done, or that nobody is signed in any more.
+  // Whoever comes last is told that it is done, or is asked to sign in, because nobody is signed in any more.
   for (const tab of [page, second]) {
     await expect(
       tab
         .getByRole("status")
         .filter({ hasText: /deleted/ })
-        .or(tab.getByRole("alert").filter({ hasText: "You are signed out." })),
+        .or(tab.getByRole("heading", { name: "Sign in", exact: true })),
     ).toBeVisible();
   }
   expect(exists(ann)).toBe(false);
 });
 
-test("a browser that was signed out from elsewhere cannot delete, whatever its token says", async ({
+// The cookie of the dead login is taken out by the first answer from the server. That is the
+// answer to this very button, or an earlier one, for example to a page fetched ahead.
+for (const cookie of ["is still there", "is gone already"]) {
+  test(`a browser that was signed out from elsewhere cannot delete: its cookie ${cookie}`, async ({
+    page,
+  }) => {
+    for (const password of ["not-the-password", SAMPLE_PASSWORD]) {
+      const ann = addPerson();
+      const end = async () => {
+        sql(`delete from auth.sessions where user_id = '${ann.id}'`);
+        if (cookie === "is gone already") await page.context().clearCookies({ name: /^session/ });
+      };
+      await page.context().clearCookies();
+      await open(page, ann);
+      await openBox(page);
+      await box(page).getByLabel("Your password").fill(password);
+      await end();
+      await deleteForGood(page).click();
+      await expect(page).toHaveURL("/login?next=%2Fsettings");
+      await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+      expect(exists(ann)).toBe(true);
+
+      // The same before the box is open.
+      await open(page, ann);
+      await end();
+      await page.getByRole("button", { name: "Delete my account" }).click();
+      await expect(page).toHaveURL("/login?next=%2Fsettings");
+      expect(exists(ann)).toBe(true);
+    }
+  });
+}
+
+test("a stranger's phone on somebody's account: a plain answer, and no way that does not exist", async ({
   page,
 }) => {
-  for (const password of ["not-the-password", SAMPLE_PASSWORD]) {
-    const ann = addPerson();
-    await page.context().clearCookies();
-    await open(page, ann);
-    await openBox(page);
-    await box(page).getByLabel("Your password").fill(password);
-    sql(`delete from auth.sessions where user_id = '${ann.id}'`);
-    await deleteForGood(page).click();
-    // The dead login is taken out of the browser, so the page asks to sign in.
-    await expect(page).toHaveURL("/login?next=%2Fsettings");
-    expect(exists(ann)).toBe(true);
-  }
+  const ann = addPerson();
+  await open(page, ann);
+  // What somebody with a stolen login could do by asking the login server directly.
+  sql(`insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, secret, created_at, updated_at)
+       values (gen_random_uuid(), '${ann.id}', 'Thief', 'totp', 'verified', 'ABCDEFGHIJKLMNOP', now(), now())`);
+  await page.reload();
+  expect(await page.content()).not.toMatch(/two-step|\/admin/i);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await page.getByLabel("Your password now").fill(SAMPLE_PASSWORD);
+  await page.getByLabel("New password").fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: "Save password" }).click();
+  const plain = "This account has an extra sign-in step that this site does not use.";
+  await problem(page, plain);
+
+  await page.goto("/forgot");
+  await page.getByLabel("Email").fill(ann.email);
+  await page.getByRole("button", { name: "Send me a link" }).click();
+  await expect(page).toHaveURL("/check-email");
+  await page.goto(await linkFor(ann.email));
+  await expect(page).toHaveURL("/new-password");
+  await page.getByLabel("New password").fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: "Save" }).click();
+  await problem(page, plain);
+  await expect(page).toHaveURL("/new-password");
+
+  // The way out that supabase/README.md gives the owner.
+  sql(`delete from auth.mfa_factors where user_id = '${ann.id}'`);
+  await page.getByLabel("New password").fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL("/?news=password");
 });
 
 test("paused: the file and deleting work, changing the profile does not", async ({ page }) => {
@@ -905,30 +920,6 @@ test("the admin account cannot be deleted here, also when the box was open alrea
 
 // ---- people who sign in with Google -------------------------------------------------------
 
-/** An account that has only Google, and no password. */
-function addGooglePerson(name = "Goose") {
-  const person = addPerson(name);
-  sql(`update auth.users set encrypted_password = null,
-         raw_app_meta_data = '{"provider":"google","providers":["google"]}' where id = '${person.id}';
-       update auth.identities set provider = 'google', provider_id = 'google-${person.id}',
-         identity_data = '{"sub":"google-${person.id}","email":"${person.email}","email_verified":true,
-           "full_name":"Goose at Google","picture":"https://pictures.example/goose"}'
-       where user_id = '${person.id}'`);
-  return person;
-}
-
-type Trip = Awaited<ReturnType<typeof stopAtGoogle>>;
-/**
- * The way back. Only Google's own part is left out: the login server gets the person from
- * this SQL instead of from Google. The code, the exchange and the new session are real.
- */
-async function comeBackAs(page: Page, trip: Trip, person: Person) {
-  const state = (await trip.arrived()).google.searchParams.get("state");
-  const code = sql(`update auth.flow_state set user_id = '${person.id}', auth_code_issued_at = now()
-                    where id = '${state}' returning auth_code`);
-  expect(code).not.toBe("");
-  await page.goto(`/auth/callback?code=${code}`);
-}
 async function signInWithGoogle(page: Page, person: Person) {
   const trip = await stopAtGoogle(page);
   await page.goto("/login?next=%2Fsettings");

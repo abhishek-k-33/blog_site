@@ -105,6 +105,8 @@ export function addPerson(name = "writer") {
   return { id, username, email, name };
 }
 
+export type Account = ReturnType<typeof addPerson>;
+
 export const quoted = (text: string) => `$q$${text}$q$`;
 
 export function addPost(
@@ -163,4 +165,76 @@ export async function axeProblems(page: Page): Promise<string[]> {
     }
   }
   return found;
+}
+
+/** Everything the browser knows about its login. */
+export const session = async (context: BrowserContext) =>
+  (await context.cookies())
+    .filter(({ name }) => /^session(\.\d)?$/.test(name))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(({ value }) => value)
+    .join("");
+export async function tokenOf(page: Page): Promise<string> {
+  const value = (await session(page.context())).replace("base64-", "");
+  return JSON.parse(Buffer.from(value, "base64url").toString()).access_token;
+}
+
+/** Makes the login server, the data API or the storage fail, until mended. */
+export const breakIt = (what: { method: string; path: string; skip?: number; status?: number }) =>
+  fetch(`${stack.gateway}/trouble`, { method: "POST", body: JSON.stringify(what) });
+export const mend = () => fetch(`${stack.gateway}/trouble`, { method: "POST" });
+
+export const DOT = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+/** Adds a picture with the rights of the person, like the editor does. Gives its name. */
+export async function addPicture(page: Page, post: string) {
+  const name = `${post}/${randomUUID()}.png`;
+  const answer = await fetch(`${stack.gateway}/storage/v1/object/post-pictures/${name}`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${await tokenOf(page)}`,
+      apikey: stack.keys.anon,
+      "content-type": "image/png",
+    },
+    body: DOT,
+  });
+  expect(answer.status, await answer.text()).toBe(200);
+  return name;
+}
+/** Asks the storage itself, so no copy on the way can answer. */
+export const pictureStatus = async (name: string) =>
+  (await fetch(`${stack.gateway}/storage/v1/object/public/post-pictures/${name}`)).status;
+
+export const addComment = (post: string, author: Account, body: string, parent?: string) => {
+  const id = randomUUID();
+  sql(`insert into blog.comments (id, post_id, parent_id, author_id, body)
+       values ('${id}', '${post}', ${parent ? `'${parent}'` : "null"}, '${author.id}', '${body}')`);
+  return id;
+};
+
+/** An account that has only Google, and no password. */
+export function addGooglePerson(name = "Goose") {
+  const person = addPerson(name);
+  sql(`update auth.users set encrypted_password = null,
+         raw_app_meta_data = '{"provider":"google","providers":["google"]}' where id = '${person.id}';
+       update auth.identities set provider = 'google', provider_id = 'google-${person.id}',
+         identity_data = '{"sub":"google-${person.id}","email":"${person.email}","email_verified":true,
+           "full_name":"Goose at Google","picture":"https://pictures.example/goose"}'
+       where user_id = '${person.id}'`);
+  return person;
+}
+
+export type Trip = Awaited<ReturnType<typeof stopAtGoogle>>;
+/**
+ * The way back. Only Google's own part is left out: the login server gets the person from
+ * this SQL instead of from Google. The code, the exchange and the new session are real.
+ */
+export async function comeBackAs(page: Page, trip: Trip, person: Account) {
+  const state = (await trip.arrived()).google.searchParams.get("state");
+  const code = sql(`update auth.flow_state set user_id = '${person.id}', auth_code_issued_at = now()
+                    where id = '${state}' returning auth_code`);
+  expect(code).not.toBe("");
+  await page.goto(`/auth/callback?code=${code}`);
 }

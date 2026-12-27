@@ -1,6 +1,6 @@
 # miniblogs v2: plan
 
-Status: M0 to M6 done. M7 is built and waits for review. Testing happens on localhost until launch.
+Status: M0 to M7 done. M8 is built and waits for review. Testing happens on localhost until launch.
 
 ## Goal
 
@@ -93,9 +93,9 @@ Posts copied without a known owner have an empty owner. They show normally, nobo
 | M4 | Reading: home, posts, tags, search, profiles, link previews | Done, merged: a signed-out visitor can use it all on phone and desktop, on localhost with sample posts. Claps and comments are shown, but not yet to be changed (M6) |
 | M5 | Writing: one editor, drafts, autosave, images | Done, merged: draft to published to edited to deleted works on phone and desktop, on localhost, without losing text |
 | M6 | Claps, comments, follows, bookmarks, reports | Done, merged: each works with two test users on localhost, and two actions at once lose nothing |
-| M7 | Settings, privacy, export, account deletion | Built, waits for review: deleting an account removes its login, posts and images, after a clear warning. Old posts without a known author stay, also when they were linked to the account later; old posts of a known account go with it (decided by the owner, 2026-12-27). Works on localhost with a real login server. Real Google and the live project are tested just before launch |
-| M8 | Admin tab | Every section works for the owner; a normal user gets "page not found" and the database refuses the action |
-| M9 | Move and launch | Backup made, copy rehearsed, `account_summary` and `account_pictures` timed on the rehearsal copy, post counts match, old links work, owner approves the preview |
+| M7 | Settings, privacy, export, account deletion | Done, merged: deleting an account removes its login, posts and images, after a clear warning. Old posts without a known author stay, also when they were linked to the account later; old posts of a known account go with it (decided by the owner, 2026-12-27). Works on localhost with a real login server. Real Google and the live project are tested just before launch |
+| M8 | Admin tab | Built, waits for review: every section works for the owner after two-step login, on localhost with a real login server; everybody else gets the ordinary "page not found", and the database refuses the action. Two-step login on the live project is set up just before launch |
+| M9 | Move and launch | Backup made, copy rehearsed, `account_summary`, `account_pictures`, `deleted_post_pictures` and the admin lists timed on the rehearsal copy, post counts match, old links work, owner approves the preview |
 
 Order: M2 and M3 first. M4 to M7 follow. M8 needs M6. Every pull request is reviewed before the owner merges it.
 

@@ -12,6 +12,7 @@ import { AskBox } from "@/components/ask-box";
 import { Field } from "@/components/field";
 import { Message } from "@/components/message";
 import { isRedirect } from "@/lib/is-redirect";
+import { signInPath } from "@/lib/params";
 import { forgetAccount } from "@/lib/writing/copies";
 
 type Props = {
@@ -22,6 +23,16 @@ type Props = {
 
 const NO_ANSWER = "We got no answer. Load this page again, then try once more.";
 const waitForNextPage = () => new Promise<null>(() => {});
+
+/**
+ * Nobody is signed in any more, for example because the login was ended on another device. When
+ * this very answer clears the cookie, Next.js loads the page again and that leads to the sign-in
+ * page. An earlier answer can have cleared it already, and then only this does.
+ */
+const toSignIn = () => {
+  location.assign(signInPath("/settings"));
+  return waitForNextPage();
+};
 
 /** The button, and the box that says what goes and asks who you are. */
 export function DeleteAccount({ userId, start }: Props) {
@@ -36,14 +47,16 @@ export function DeleteAccount({ userId, start }: Props) {
     if (busy) return;
     setBusy(true);
     setProblem(null);
-    const answer = await askToDelete(userId).catch(() => ({ problem: NO_ANSWER }));
+    const answer = await askToDelete(userId).catch(() => ({ problem: NO_ANSWER, signedOut: undefined }));
+    if ("signedOut" in answer && answer.signedOut) return void (await toSignIn());
     setBusy(false);
     if ("problem" in answer) setProblem(answer.problem);
     else setFacts(answer);
   };
 
   const toGoogle = async () => {
-    const answer = await proveWithGoogle(userId).catch(() => ({ problem: NO_ANSWER }));
+    const answer = await proveWithGoogle(userId).catch(() => ({ problem: NO_ANSWER, signedOut: undefined }));
+    if ("signedOut" in answer && answer.signedOut) return toSignIn();
     if ("problem" in answer) return answer.problem;
     location.assign(answer.url);
     return waitForNextPage();
@@ -53,6 +66,7 @@ export function DeleteAccount({ userId, start }: Props) {
     setWrong(false);
     try {
       const answer = await deleteAccount({ user: userId, password: input()?.value });
+      if (answer.signedOut) return toSignIn();
       if (answer.wrongPassword) {
         setWrong(true);
         input()?.focus();

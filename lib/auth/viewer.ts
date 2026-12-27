@@ -19,7 +19,7 @@ const profileSchema = z.object({
 
 export type Viewer = {
   id: string;
-  /** "aal2" after two-step login. The admin tab (M8) needs it; the database checks it too. */
+  /** "aal2" after two-step login. The admin tab needs it; the database checks it too. */
   aal: "aal1" | "aal2";
   /** How and when this session signed in, for example { method: "recovery" }. */
   amr: { method: string; timestamp: number }[];
@@ -91,12 +91,6 @@ export const afterSignIn = (viewer: Viewer | null, next: string) =>
   viewer?.profile?.needsName && !viewer.nameAsked && !viewer.pausedReason
     ? `/choose-name?next=${encodeURIComponent(next)}`
     : next;
-
-/** Is the "new sign-ups" switch off? Unknown counts as open: the database decides anyway. */
-export async function signUpsClosed(supabase: Client): Promise<boolean> {
-  const { data } = await supabase.from("site_settings").select("signups_open").maybeSingle();
-  return data?.signups_open === false;
-}
 
 /** The server's time for this request, the same everywhere on the page. */
 export const requestTime = cache(() => Date.now());

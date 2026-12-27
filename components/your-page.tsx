@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getAdmin } from "@/lib/admin/account";
 import { getViewer, type Viewer } from "@/lib/auth/viewer";
 import { readFollowCounts, readPerson } from "@/lib/posts/read";
 import { redirect } from "next/navigation";
@@ -47,6 +48,11 @@ export async function YourPage({ current, news, children }: Props) {
         <Link className="btn" href="/settings">
           Edit profile
         </Link>
+        {(await getAdmin()) && (
+          <Link className="btn" href="/admin" prefetch={false}>
+            Admin
+          </Link>
+        )}
         <SignOut key={viewer.id} userId={viewer.id} />
       </Person>
       {!person && (

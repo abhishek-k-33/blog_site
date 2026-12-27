@@ -4,11 +4,14 @@
 // on 127.0.0.1.
 import { spawnSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import http from "node:http";
+import https from "node:https";
 import net from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { SAMPLE_SECRET } from "./totp.mjs";
 
 const IMAGES = {
   postgres: "docker.io/library/postgres:17-alpine", // Supabase runs Postgres 17
@@ -43,7 +46,7 @@ function run(args, input) {
 }
 
 /** `--network host` keeps this the same for podman and docker (Linux only). */
-function start(service, memory, env, args = []) {
+function start(service, memory, env, args = [], options = []) {
   const vars = Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]);
   run([
     "run",
@@ -55,6 +58,7 @@ function start(service, memory, env, args = []) {
     "--memory",
     memory,
     ...vars,
+    ...options,
     IMAGES[service],
     ...args,
   ]);
@@ -174,10 +178,58 @@ const gateway = http.createServer((req, res) => {
   req.pipe(upstream);
 });
 
+// ---- instead of Google ---------------------------------------------------------
+
+/**
+ * Before the login server sends anybody to Google, it asks accounts.google.com for Google's
+ * addresses. Here it asks through our gateway, which answers by itself, so the tests need no
+ * internet. Every other address is refused. The certificate is made for this run only, and
+ * only the login server in its container believes it.
+ */
+const GOOGLE = "accounts.google.com";
+const googleFolder = mkdtempSync(path.join(tmpdir(), "miniblogs-google-"));
+const googleCert = path.join(googleFolder, "cert.pem");
+process.on("exit", () => rmSync(googleFolder, { recursive: true, force: true }));
+
+function startGoogle() {
+  const keyFile = path.join(googleFolder, "key.pem");
+  const made = spawnSync(
+    "openssl",
+    ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2"]
+      .concat(["-subj", `/CN=${GOOGLE}`, "-addext", `subjectAltName=DNS:${GOOGLE}`])
+      .concat(["-keyout", keyFile, "-out", googleCert]),
+    { encoding: "utf8" },
+  );
+  if (made.status !== 0) throw new Error(`openssl is needed: ${made.stderr || made.error?.message}`);
+  const google = https.createServer(
+    { key: readFileSync(keyFile), cert: readFileSync(googleCert) },
+    (_, res) => {
+      res.setHeader("Content-Type", "application/json");
+      res.end(
+        JSON.stringify({
+          issuer: `https://${GOOGLE}`,
+          authorization_endpoint: `https://${GOOGLE}/o/oauth2/v2/auth`,
+          token_endpoint: `https://${GOOGLE}/token`,
+          jwks_uri: `https://${GOOGLE}/certs`,
+          id_token_signing_alg_values_supported: ["RS256"],
+        }),
+      );
+    },
+  );
+  google.on("tlsClientError", () => {});
+  gateway.on("connect", (req, socket) => {
+    socket.on("error", () => {});
+    if (req.url !== `${GOOGLE}:443`) return socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+    socket.write("HTTP/1.1 200 OK\r\n\r\n");
+    google.emit("connection", socket);
+  });
+}
+
 // ---- start -------------------------------------------------------------------
 
 export async function startStack() {
   if (!engine) throw new Error("podman or docker is needed.");
+  startGoogle();
 
   start(
     "postgres",
@@ -201,7 +253,7 @@ export async function startStack() {
   await new Promise((resolve) => mailbox.listen(PORT.smtp, "127.0.0.1", resolve));
   await new Promise((resolve) => gateway.listen(PORT.gateway, "127.0.0.1", resolve));
 
-  start("auth", "128m", {
+  const auth = {
     GOTRUE_API_HOST: "127.0.0.1",
     PORT: PORT.auth,
     API_EXTERNAL_URL: `${GATEWAY_URL}/auth/v1`,
@@ -233,8 +285,14 @@ export async function startStack() {
     GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: "test-client",
     GOTRUE_EXTERNAL_GOOGLE_SECRET: "test-only",
     GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: `${GATEWAY_URL}/auth/v1/callback`,
+    // As on Supabase after switching on authenticator apps.
+    GOTRUE_MFA_TOTP_ENROLL_ENABLED: true,
+    GOTRUE_MFA_TOTP_VERIFY_ENABLED: true,
     GOTRUE_LOG_LEVEL: "warn",
-  });
+    HTTPS_PROXY: GATEWAY_URL,
+    SSL_CERT_FILE: "/google.pem",
+  };
+  start("auth", "128m", auth, [], ["-v", `${googleCert}:/google.pem:ro,z`]);
   await until("The login server", answers(`http://127.0.0.1:${PORT.auth}/health`));
 
   // Before our migrations: they add a bucket and rules to the tables this server makes.
@@ -284,3 +342,10 @@ export async function startStack() {
 export const SAMPLE_LOGIN = { email: "mossy@example.com", password: "soup-and-paper" };
 export const loadSample = () =>
   void psql(readFileSync(path.join(here, "sample.sql"), "utf8"), "supabase_admin");
+
+/** An admin with a phone, to try the admin tab. The tests make their own. */
+export const SAMPLE_ADMIN = { ...SAMPLE_LOGIN, email: "quietkettle@example.com" };
+export function loadSampleAdmin() {
+  const text = readFileSync(path.join(here, "sample-admin.sql"), "utf8");
+  psql(text.replace("SAMPLE_SECRET", SAMPLE_SECRET), "supabase_admin");
+}
