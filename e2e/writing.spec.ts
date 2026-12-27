@@ -218,6 +218,9 @@ test("two tabs: nothing is overwritten until the person chooses", async ({ page,
 
 test("a lost answer makes no second post and no false alarm", async ({ page }) => {
   const ann = addPerson();
+  // Offline, the editor waits for the network instead of trying again. Whether this computer
+  // has internet must not matter here.
+  await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => true }));
   await open(page, ann);
   let lost = 0;
   await page.route(SAVES, async (route) => {

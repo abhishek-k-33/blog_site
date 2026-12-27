@@ -52,14 +52,37 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>The admin of the site:</strong> published posts, also hidden and private ones, hidden
-          comments, and reports. The site never shows the admin your drafts. Whoever runs the site can reach
-          the database behind it, and could see everything in it except your password.
+          comments, and what reports say, but not who sent them. The admin also sees your name, when you
+          joined and how many posts and comments you have. The site never shows the admin your drafts, changes
+          you did not publish yet, or your email address. Whoever runs the site can reach the database behind
+          it, and could see everything in it except your password.
         </li>
       </ul>
       <p>
         You can make your profile private in <Link href="/settings">Settings</Link>. Then other people cannot
         see your posts, what you wrote about yourself, or whom you follow. They still see your name, and your
         comments under other people&apos;s posts.
+      </p>
+
+      <h2>What the admin can do</h2>
+      <ul>
+        <li>
+          Hide a post or a comment, or pause an account. You see the reason: on the post, under the comment,
+          or at the top of every page.
+        </li>
+        <li>Rename tags or put two together. That changes the tags on your posts, and on your drafts too.</li>
+        <li>
+          Delete a post that is hidden, with its comments, claps and pictures. That is for good. If somebody
+          reported your post or comment, you are not told.
+        </li>
+        <li>
+          Link a post from the first version of the site to the account of the person who wrote it. That
+          person can then change or delete it.
+        </li>
+      </ul>
+      <p>
+        Each of these steps is written down in a log that only the admin can read, with the number of the
+        post, the comment or the account, and the reason. For a deleted post the log keeps its title.
       </p>
 
       <h2>Pictures</h2>
@@ -122,7 +145,8 @@ export default function PrivacyPage() {
         <li>Replies that other people wrote to your comments, without your comments.</li>
         <li>Reports you sent, without your name.</li>
         <li>
-          Entries in the logs. The site&apos;s own log of admin actions can hold the number of your account.
+          Entries in the logs. The site&apos;s own log of admin actions can hold the number of your account
+          and of your posts, the reasons written there, and the titles of posts that the admin deleted.
           Supabase&apos;s log of logins can hold your email address.
         </li>
         <li>

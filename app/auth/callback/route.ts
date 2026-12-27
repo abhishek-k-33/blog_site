@@ -1,9 +1,12 @@
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 import { justUsedGoogle } from "@/lib/account/proof";
+import { codePath } from "@/lib/admin/address";
+import { hasAdminAccount } from "@/lib/admin/is-admin";
 import { callbackProblem, isUnreachable, type LinkProblem } from "@/lib/auth/errors";
 import { clearFlow, readFlow } from "@/lib/auth/flow";
-import { afterSignIn, signUpsClosed, viewerOf } from "@/lib/auth/viewer";
+import { afterSignIn, viewerOf } from "@/lib/auth/viewer";
+import { siteSettings } from "@/lib/site-settings";
 import { supabaseForRequest, supabaseOnHold } from "@/lib/supabase/client";
 
 const EMAIL_LINKS = ["signup", "email", "recovery", "magiclink", "invite", "email_change"] as const;
@@ -29,6 +32,16 @@ export async function GET(request: NextRequest) {
   const flow = await readFlow();
 
   const fail = async (problem: LinkProblem): Promise<never> => {
+    if (flow?.kind === "phone") {
+      const viewer = await viewerOf(supabase);
+      // Only the admin has these pages. The note can be left over from before somebody else signed in.
+      if (viewer && (await hasAdminAccount(supabase))) {
+        const start = viewer.aal === "aal2" ? "/admin/phones?" : `${codePath("/admin/phones")}&`;
+        redirect(`${start}problem=${problem}#top`);
+      }
+      // These two talk about deleting an account, which is not what this was about.
+      if (problem === "google-delete" || problem === "other-google") problem = "google";
+    }
     // Already signed in, for example after using the same link twice.
     const fromSettings = flow?.kind === "email" || flow?.kind === "delete";
     const to = (await viewerOf(supabase))
@@ -68,16 +81,16 @@ export async function GET(request: NextRequest) {
   const tokenHash = query.get("token_hash");
   const type = EMAIL_LINKS.find((known) => known === query.get("type"));
   let recovery = false;
-  // Signing in with Google as proof, before deleting an account. If somebody else comes
+  // Signing in with Google as proof, before deleting an account or adding a phone. If somebody else comes
   // back, this browser must stay signed in as before, so the new session waits. The cookie
   // may be left over from a try that was given up, so any other link must work as always.
-  const held = flow?.kind === "delete" ? await supabaseOnHold() : null;
+  const held = flow?.kind === "delete" || flow?.kind === "phone" ? await supabaseOnHold() : null;
   const { auth } = held?.supabase ?? supabase;
   let proof = false;
 
   if (query.has("error") || query.has("error_code")) {
     // The database refuses new accounts while sign-ups are closed; Google sign-in learns it here.
-    if (query.get("error") === "server_error" && (await signUpsClosed(supabase))) await fail("closed");
+    if (query.get("error") === "server_error" && !(await siteSettings()).signUpsOpen) await fail("closed");
     if (held && query.get("error_code") !== "otp_expired") await fail("google-delete");
     await fail(callbackProblem(query.get("error_code"), query.get("error"), flow?.kind === "google"));
   } else if (code) {
@@ -110,6 +123,7 @@ export async function GET(request: NextRequest) {
 
   await clearFlow();
   const viewer = await viewerOf(supabase);
+  if (proof && flow?.kind === "phone") redirect("/admin/phones");
   if (proof) redirect("/settings?confirm=delete#your-data");
   if (viewer?.amr.some(({ method }) => method === "email_change")) redirect("/settings?news=email#top");
   redirect(recovery ? "/new-password" : afterSignIn(viewer, flow?.next ?? "/"));

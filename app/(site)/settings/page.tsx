@@ -8,6 +8,8 @@ import { ProfileForm } from "@/components/settings/profile-form";
 import { SideNav } from "@/components/settings/side-nav";
 import { SignInRows } from "@/components/settings/sign-in-rows";
 import { readAccount } from "@/lib/account/server";
+import { adminNeedsCode } from "@/lib/admin/account";
+import { codePath } from "@/lib/admin/address";
 import { EMAIL_HALF, linkProblemText } from "@/lib/auth/errors";
 import { getViewer } from "@/lib/auth/viewer";
 import { signInPath } from "@/lib/params";
@@ -74,6 +76,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
         <section className="sheet panel" id="sign-in" aria-labelledby="sign-in-title">
           <h2 id="sign-in-title">Password and sign-in</h2>
+          {(await adminNeedsCode()) && (
+            <p className="mb-3">
+              This account uses two-step login. To change something here,{" "}
+              <a className="link" href={codePath("/settings")}>
+                enter a code first
+              </a>
+              .
+            </p>
+          )}
           <SignInRows
             key={viewer.id}
             userId={viewer.id}

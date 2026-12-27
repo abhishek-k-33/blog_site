@@ -46,9 +46,9 @@ function addComment(
   more: { parent?: string; hidden?: boolean } = {},
 ) {
   const id = randomUUID();
-  sql(`insert into blog.comments (id, post_id, author_id, parent_id, body, hidden_at)
+  sql(`insert into blog.comments (id, post_id, author_id, parent_id, body, hidden_at, hidden_by_author)
        values ('${id}', '${post}', '${author.id}', ${more.parent ? `'${more.parent}'` : "null"}, ${quoted(body)},
-               ${more.hidden ? "now()" : "null"})`);
+               ${more.hidden ? "now(), true" : "null, false"})`);
   return id;
 }
 

@@ -24,8 +24,9 @@ import { getViewer, requestTime, type Viewer } from "@/lib/auth/viewer";
 import { idParam, pageParam, signInPath } from "@/lib/params";
 import { readingMinutes } from "@/lib/posts/card";
 import { hasWaitingChanges } from "@/lib/posts/own";
-import { commentsAreOpen, readCounts, readMore, readPost, readReactions, type Post } from "@/lib/posts/read";
+import { readCounts, readMore, readPost, readReactions, type Post } from "@/lib/posts/read";
 import { postPreview } from "@/lib/preview";
+import { siteSettings } from "@/lib/site-settings";
 import { supabaseForRequest } from "@/lib/supabase/client";
 
 /** The same "not found" for a wrong address, a missing post and one this visitor may not see. */
@@ -46,15 +47,16 @@ export default async function PostPage({ params, searchParams }: PageProps<"/pos
   const post = await findPost((await params).id);
   const query = await searchParams;
   const viewer = await getViewer();
-  const [counts, supabase, siteOpen, yours] = await Promise.all([
+  const [counts, supabase, site, yours] = await Promise.all([
     readCounts(post.id),
     supabaseForRequest(),
-    commentsAreOpen(),
+    siteSettings(),
     viewer && readReactions(viewer.id, post),
   ]);
   const own = viewer !== null && viewer.id === post.ownerId;
   const paused = Boolean(viewer?.pausedReason);
   const everyone = post.seenBy === "everyone";
+  const siteOpen = site.commentsOpen;
   const open = everyone && siteOpen && !post.commentsClosed;
 
   const waiting = own && supabase !== null && (await hasWaitingChanges(supabase, post.id));

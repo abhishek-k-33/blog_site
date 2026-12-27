@@ -7,6 +7,13 @@ type AuthProblem = { code?: string; status?: number; name?: string };
 export const TOO_MANY = "Too many tries. Wait a few minutes, then try again.";
 export const UNREACHABLE = "We could not reach the sign-in service. Try again in a minute.";
 
+/**
+ * This account has a second sign-in step, but only the admin's pages can ask for one. Somebody
+ * else can have added it: Supabase takes a phone from whoever holds an open login.
+ */
+export const SECOND_STEP =
+  "Nothing was changed. This account has an extra sign-in step that this site does not use. If you did not add it, somebody else may have been in your account. Tell the owner of the site, who can remove it.";
+
 export type SignInProblem = "wrong" | "unconfirmed" | "too-many" | "unreachable";
 
 export function signInProblem(error: AuthProblem): SignInProblem {

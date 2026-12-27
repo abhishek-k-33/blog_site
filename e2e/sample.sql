@@ -141,13 +141,13 @@ insert into blog.comments (id, post_id, parent_id, author_id, legacy_author_name
    'It was the best button.', now() - interval '398 days');
 
 -- On mossy's own post: a question, an answer, and a comment that mossy hid.
-insert into blog.comments (id, post_id, parent_id, author_id, body, hidden_at, created_at) values
+insert into blog.comments (id, post_id, parent_id, author_id, body, hidden_at, hidden_by_author, created_at) values
   ('c0000000-0000-4000-8000-000000000007', 'b0000000-0000-4000-8000-000000000008', null, 'a0000000-0000-4000-8000-000000000004',
-   'What kind of soup?', null, now() - interval '9 hours'),
+   'What kind of soup?', null, false, now() - interval '9 hours'),
   ('c0000000-0000-4000-8000-000000000008', 'b0000000-0000-4000-8000-000000000008', 'c0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000001',
-   'The kind with lentils. It is always the kind with lentils.', null, now() - interval '8 hours'),
+   'The kind with lentils. It is always the kind with lentils.', null, false, now() - interval '8 hours'),
   ('c0000000-0000-4000-8000-000000000009', 'b0000000-0000-4000-8000-000000000008', null, 'a0000000-0000-4000-8000-000000000005',
-   'Soup is only hot salad water.', now() - interval '6 hours', now() - interval '7 hours');
+   'Soup is only hot salad water.', now() - interval '6 hours', true, now() - interval '7 hours');
 
 -- Nobody changed a comment after posting it, except mossy.
 update blog.comments set updated_at = created_at;

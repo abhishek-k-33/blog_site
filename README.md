@@ -19,8 +19,9 @@ This branch is version 2, a full rebuild. The old site is on `main` and stays on
 - Choosing your username
 - Light and dark theme
 - Settings: change your name, username, email and password, make your profile private, download your data, or delete your account
+- For the owner only: an admin tab behind two-step login, to hide and show posts and comments, read reports, pause accounts, link old posts to accounts, look after tags, and switch sign-ups, comments and a notice on and off
 
-Next: the admin tab.
+Next: the move of the old posts, and the launch.
 
 ## Run it on your computer
 
@@ -38,9 +39,15 @@ You do not need a Supabase project for this. Run:
 
     pnpm test:e2e --keep
 
-It builds the site and starts it with a small database and login server on your computer (Linux, needs podman or docker). About 20 invented posts are already there. Open http://localhost:54420.
+It builds the site and starts it with a small database and login server on your computer (Linux, needs podman or docker, and openssl). About 20 invented posts are already there. Open http://localhost:54420.
 
 To look around as a signed-in person, use **mossy@example.com** with the password **soup-and-paper**. Mossy also has a hidden post, some drafts, a public post with changes that are not public yet, saved posts, and a comment that mossy hid under "Soup day". All sample people have the same password; their names are in `e2e/sample.sql`. This login exists only on your computer.
+
+To try the admin tab, sign in as **quietkettle@example.com** (same password), open your own page and press Admin. It asks for a code from a phone. The sample phone is a command, in a second terminal:
+
+    node e2e/totp.mjs
+
+A code works for about a minute. To try setting up your own phone instead, sign in, open Two-step login in the admin tab and add it there. Reports, old posts, a paused account and some activity are there to play with.
 
 The command also prints the address where emails arrive. Ctrl+C stops everything and deletes the sample data.
 
@@ -56,6 +63,7 @@ The command also prints the address where emails arrive. Ctrl+C stops everything
 | `/search?q=<words>` | Search in titles and posts |
 | `/me`, `/me/drafts`, `/me/saved` | Your own posts and drafts, and the posts you saved |
 | `/settings` | Your name, privacy, email, password, data, and deleting your account |
+| `/admin` and below | The admin tab. For everybody but the owner this is an address that does not exist |
 | `/about`, `/privacy` | What the site is, and what it stores |
 | `/write` | The editor, empty. After the first save the address becomes `/edit/<id>` |
 | `/edit/<id>` | The editor with your own post. Everybody else gets "not here" |
@@ -73,15 +81,15 @@ The command also prints the address where emails arrive. Ctrl+C stops everything
 | `pnpm test:e2e` | The whole site in a browser, with a real login server and invented people |
 | `pnpm test:db` | Who may read and change what in the database |
 
-Before the first browser test: `pnpm exec playwright install chromium`. The browser and database tests need podman or docker. They never connect to a real project. GitHub runs all of them for every pull request.
+Before the first browser test: `pnpm exec playwright install chromium`. The browser and database tests need podman or docker, and the browser tests also `openssl`. They never connect to a real project. GitHub runs all of them for every pull request.
 
 ## Where things are
 
 | Folder | What is in it |
 |---|---|
-| `app/` | The pages. `(site)` is the normal site, `(door)` the sign-in pages, `(studio)` the editor |
+| `app/` | The pages. `(site)` is the normal site, `(door)` the sign-in pages, `(studio)` the editor, `(admin)` the admin tab |
 | `components/` | Parts used on more than one page |
-| `lib/` | Settings, sign-in rules, security checks. `lib/posts` reads posts and cleans them. `lib/writing` saves them: autosave, safety copies, tags, pictures. `lib/reactions` has the rules for claps, saving, following, comments and reports |
+| `lib/` | Settings, sign-in rules, security checks. `lib/posts` reads posts and cleans them. `lib/writing` saves them: autosave, safety copies, tags, pictures. `lib/reactions` has the rules for claps, saving, following, comments and reports. `lib/admin` has everything of the admin tab |
 | `assets/` | Fonts, logo, pictures of Mero the cat, and the parts of the preview pictures |
 | `e2e/` | Browser tests, the small login server for them, and the sample posts |
 | `supabase/` | The database: tables, rules, tests ([read more](supabase/README.md)) |
@@ -112,9 +120,19 @@ Before the first browser test: `pnpm exec playwright install chromium`. The brow
 - Deleting an account: first the pictures, then the login and everything in the database in one step, then one more look for pictures that came late. If it stops halfway, the account is still there and you can try again. Old posts that keep the name of an old author stay, with their pictures: those came without a known account and were linked later. Old posts that were copied for a known account go like any other post. The tables of the first site are never touched.
 - People who only use Google sign in with Google again before they delete. That new login must be of the same account and at most 10 minutes old, and coming back deletes nothing until the button is pressed.
 
+## How the admin tab works
+
+- Exactly one account can open it: the one in the table `blog.admins`, which can only be changed by hand in Supabase. It also needs two-step login. The website checks both for every page and every action, and the database checks both again.
+- For everybody else, `proxy.ts` treats an admin address like any other unknown address. A browser test compares the two answers, headers included. **A new page of the site must be added to `lib/pages.ts`**, or nobody can open it; a unit test reminds of it.
+- Adding a phone needs the password (or a new Google sign-in) also when you are signed in already. The last phone cannot be removed. The site has no way around the code: see "The admin lost the phone" in [supabase/README.md](supabase/README.md).
+- Hiding needs a reason, and the author sees it. It also closes all open reports about that post or comment. Nobody is ever told who sent a report, not even the admin.
+- An action says what its page showed. If that changed in the meantime, nothing happens, and the page says so.
+- "Delete forever" works only for one hidden post, after typing its title. First the post goes from the database, then its picture files, except those that another post shows. If the storage does not answer, the page says so, and the activity log has a button to try again. Without the secret key it is not offered.
+- Drafts, changes that are not published, email addresses and senders of reports are not shown, and the database functions behind the pages do not give them out.
+
 ## Safety rules
 
-- Only the server reads and writes data in Supabase, with the public key. The one exception is deleting an account, which needs the secret key (`lib/supabase/secret.ts`). No key is ever sent to a page. A test checks every page and script.
+- Only the server reads and writes data in Supabase, with the public key. The secret key is used for two things only: deleting an account, and removing the pictures of a post that the admin deleted (`lib/supabase/secret.ts`). No key is ever sent to a page. A test checks every page and script.
 - If a secret key is put in the place of the public one, sign-in stays off.
 - The text of a post is cleaned every time it is shown (`lib/posts/html.ts`), because anyone with an account could send any HTML to the database.
 - Everything that changes something asks who is signed in, and refuses requests from other websites. It also refuses when another account signed in since the page was opened.

@@ -19,6 +19,7 @@ Nothing here has been run on the live project yet.
 | `migrations/..._blog_writing.sql` | Saving, publishing, unfinished changes, and the folder for pictures |
 | `migrations/..._blog_reactions.sql` | Claps and comments that are sent again count once; speed limits for comments and reports |
 | `migrations/..._blog_account.sql` | Saving the profile, and which pictures go when an account is deleted |
+| `migrations/..._blog_admin_pages.sql` | What the admin tab reads, and newer versions of some admin actions |
 | `copy-old-data.sql` | **Draft, do not run yet.** Copies old posts into `blog` at launch (M9) |
 | `tests/` | The tests, invented data, and a small stand-in for Supabase (test only) |
 
@@ -36,7 +37,7 @@ Nothing here has been run on the live project yet.
 | `claps` | How often a person clapped for a post, 1 to 50 |
 | `follows`, `bookmarks` | Who follows whom; saved posts (private) |
 | `post_views` | Not used yet: no page shows views, so none are counted. The old totals are kept in `posts` |
-| `reports` | Reports from users. Only the admin reads them |
+| `reports` | Reports from users. The admin reads them through a function that leaves out who sent them. Nobody can look that up through the site or its data address, only in the Supabase dashboard |
 | `admins` | The owner's account id. Can only be changed by hand in Supabase |
 | `admin_log` | Every admin action. Lines can be added, never changed |
 | `site_settings` | One row: sign-ups open, comments open, notice |
@@ -51,7 +52,7 @@ Things to remember when building the site:
 
 ## Run the tests
 
-You need Node 22 and podman or docker.
+You need Node 22 and podman or docker. The browser tests also need `openssl`, and no internet once the images are there.
 
     npm run test:db
 
@@ -66,12 +67,28 @@ Only the owner does this, and only when we get there.
 1. **Make a backup** (Dashboard, Database, Backups, or an export) and try the steps on a separate test project first.
 2. In a terminal in this folder's parent: `npx supabase login`, then look at what would happen: `npx supabase db push --remote=<project-ref> --dry-run`. It should list exactly the files in `migrations/`. Run it again without `--dry-run` to apply them.
 3. Dashboard, Data API settings, **Exposed schemas**: add `blog`. Do **not** add `blog_private`.
-4. Turn on two-step login for the owner account in the new site.
-5. Make the owner account the admin. In Dashboard, Authentication, Users, copy your user id. Then in the SQL editor:
+4. Dashboard, Authentication, **Multi-Factor**: set **TOTP (App Authenticator)** to **Enabled** and save. This is for the whole project, so for every account, not only yours. It is on only until the end of step 5.
+5. Make the owner account the admin, and set up two-step login **right after it, in one go**. Until the first phone is there, whoever is signed in to this account could add their own phone by talking to Supabase directly. So first change the password of the account (or, with Google only, check the security of the Google account) and sign out everywhere. Then, in Dashboard, Authentication, Users, copy your user id. Then in the SQL editor:
 
        insert into blog.admins (user_id) values ('<your user id>');
 
-   Never put the real id in this repository.
+   Never put the real id in this repository. Then, in the new site:
+   - Sign in, open your own page and press **Admin**. The button is only there for the admin. If it is missing, check the id.
+   - Prove who you are, scan the picture with the app, and type the code.
+   - In the admin tab, open **Two-step login** and add a second device, such as an old phone or a tablet.
+   - Check that only your phones are there. This only reads:
+
+         select friendly_name, status, created_at from auth.mfa_factors
+         where user_id = (select user_id from blog.admins);
+
+   - **Do not skip this:** go back to Dashboard, Authentication, Multi-Factor, set **TOTP (App Authenticator)** to **Verify Enabled** and save. Codes are still checked, but nobody can add a phone any more. Otherwise somebody with a stolen login of *any* account can add their own phone to it by talking to Supabase directly, and then its owner cannot change the password or the email address any more. When you want to add a phone yourself, choose Enabled for a moment, and Verify Enabled again right after. **Never choose Disabled**: the admin could not get in.
+   - Check that nobody else got a phone in the meantime. This only reads, and should give no rows:
+
+         select f.user_id, p.username, f.friendly_name, f.created_at
+         from auth.mfa_factors f left join blog.profiles p on p.id = f.user_id
+         where f.user_id not in (select user_id from blog.admins);
+
+     If there is one, see "Somebody has a phone that is not theirs" below.
 6. Dashboard, Storage: check that the bucket `post-pictures` is there, is public, has a limit of 4 MB and allows only JPEG, PNG, WebP and GIF. The migration makes it. Then write a test draft, add a picture and delete the draft: the picture must be gone from the bucket too.
 7. Check that signing up on the old site still works.
 8. **Before you switch on deleting accounts**, look at what hangs on the login table in the live database. This only reads:
@@ -94,7 +111,7 @@ Only the owner does this, and only when we get there.
    - Sign In / Providers, Email, **Secure email change**: on. Then a new address needs a link from the old mailbox too, so a stolen login alone cannot take the account.
    - Sign In / Providers, **Allow manual linking**: off. The site does not use it, and with it a stolen login could add another Google account to somebody's account, and get in with that from then on.
 10. In Vercel, Settings, Functions, check that **Fluid compute** is on. Settings may run for up to 300 seconds, the most on the free plan, and that needs it.
-11. In Vercel, Settings, Environment Variables, add `SUPABASE_SERVICE_ROLE_KEY` with the secret key, marked as sensitive. **Do this only after the backup of step 1 and the checks of steps 8 and 9.** Until then the site works and says that deleting is not possible right now. Then make a test account with a post and a picture, delete it in Settings, and check that the login and the picture are gone.
+11. In Vercel, Settings, Environment Variables, add `SUPABASE_SERVICE_ROLE_KEY` with the secret key, marked as sensitive. **Do this only after the backup of step 1 and the checks of steps 8 and 9.** Until then the site works and says that deleting is not possible right now. Then make a test account with a post and a picture, delete it in Settings, and check that the login and the picture are gone. "Delete forever" in the admin tab needs the same key.
 12. Decide when the old tables in `public` can go. Until then they still hold the old posts, profiles, responses and email addresses of people who deleted their account here, and the privacy page says so. When they are removed, update the privacy page (`app/(site)/privacy/page.tsx`).
 
 ### If something goes wrong
@@ -105,6 +122,45 @@ If sign-ups fail, remove the two trigger functions; the triggers go with them. T
     drop function blog_private.on_auth_user_created() cascade;
 
 After that `blog` and `blog_private` can stay where they are. Dropping them deletes everything written in v2, so do that only on purpose and after a backup.
+
+### The admin lost the phone
+
+Use the second device: sign in with it, open Two-step login in the admin tab and remove the lost phone. If the lost phone was also signed in to the site, change the password too. A login that is open already can last up to an hour.
+
+Without a second device, only somebody who can open the Supabase dashboard can help. That is on purpose.
+
+1. Dashboard, Authentication, Users, open your account, and remove its MFA factors. If the button is not there, this does the same in the SQL editor. It removes the phones and ends every login of the admin's account, and nothing else:
+
+       delete from auth.mfa_factors where user_id = (select user_id from blog.admins);
+       delete from auth.sessions where user_id = (select user_id from blog.admins);
+
+2. Dashboard, Authentication, Multi-Factor: set TOTP (App Authenticator) to **Enabled**, so that a new phone can be added.
+3. Sign in on the site **at once**, press Admin and set up the new phone. Until then the account is without its second step.
+4. Set TOTP (App Authenticator) back to **Verify Enabled**.
+
+Because this works, protect the Supabase account itself with two-step login, on more than one device.
+
+### Somebody has a phone that is not theirs
+
+Only the admin uses two-step login here. If another person writes that the site speaks of "an extra sign-in step" when they change their password or email address, somebody else has probably been in their account and added a phone.
+
+1. Make sure that you talk to the real person: they should write from the email address of the account.
+2. Find the account in Dashboard, Authentication, Users, and copy its user id. Then in the SQL editor (it removes every phone of this account and signs it out everywhere, and nothing else):
+
+       delete from auth.mfa_factors where user_id = '<the user id>';
+       delete from auth.sessions where user_id = '<the user id>';
+
+3. Tell the person to use "Forgot it?" on the sign-in page and to choose a new password at once.
+4. Check that TOTP (App Authenticator) is on **Verify Enabled**, so that it cannot happen again.
+
+### What two-step login does not stop
+
+- The site refuses to remove the last phone. Supabase itself does not: somebody who is signed in with a code and talks to it directly can remove it. Two phones removed at the very same moment, in two windows, can also both go. The site then says so in red, with a link to set up a new one. In both cases the password (or Google) alone opens the way to the admin tab until there is a phone again, and with Verify Enabled a new one needs steps 2 to 4 of "The admin lost the phone".
+- The admin can find out that some draft uses a certain tag, but not whose draft: a tag that is only on drafts is not in the list, but renaming another tag to it is refused, and merging into it works.
+
+- Somebody with the password can try codes. Supabase allows only a few tries a minute from one address.
+- A code can be used again for about a minute.
+- After a phone is removed or a login is ended, a pass that was given out before still works until it runs out, at most an hour.
 
 ### Pictures that stayed behind
 

@@ -210,11 +210,6 @@ a.sheet:hover {
   text-decoration: none;
   background: var(--i-marker) 0 calc(100% - 2px) / 100% 9px no-repeat;
 }
-/* On phones a long row starts at the current one (browsers that know this property).
-   Short rows always fit, and there it would scroll the page instead. */
-.tabs:has(> :nth-child(4)) a[aria-current] {
-  scroll-initial-target: nearest;
-}
 
 /* Header */
 .top {
@@ -280,6 +275,15 @@ a.sheet:hover {
   .when-light {
     display: none;
   }
+}
+
+/* The admin's notice, under the header of every page */
+.site-notice {
+  padding: 12px 0;
+  border-bottom: 2px solid var(--rule);
+  background: var(--paper);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .bottom {
@@ -349,6 +353,11 @@ a.sheet:hover {
     overflow-x: auto;
     scroll-padding-inline: 16px;
     scrollbar-width: none;
+  }
+  /* A long row starts at the current one (browsers that know this property). Only here, where
+     the row itself scrolls: anywhere else it would scroll the whole page down to the row. */
+  .tabs:has(> :nth-child(4)) a[aria-current] {
+    scroll-initial-target: nearest;
   }
 }
 @media (max-width: 359px) {

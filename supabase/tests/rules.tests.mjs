@@ -64,9 +64,9 @@ before(async () => {
         ('${PRIVATE}', '${uid(3)}', null, 'Private soup', '<p>zebra private</p>', 'published', null, null, false, 0, 0),
         ('${LEGACY}', null, 'Old Author', 'Old soup', '<p>zebra old</p>', 'published', null, null, true, 5, 9),
         ('${PRIVATE_DRAFT}', '${uid(3)}', null, 'Private draft', 'zebra', 'draft', null, null, false, 0, 0)`);
-    await sys(`insert into blog.comments (id, post_id, author_id, body, hidden_at, hidden_by_admin) values
+    await sys(`insert into blog.comments (id, post_id, author_id, body, hidden_at, hidden_by_author) values
         ('${OPEN_COMMENT}', '${PUBLIC}', '${uid(2)}', 'open', null, false),
-        ('${HIDDEN_COMMENT}', '${PUBLIC}', '${uid(3)}', 'hidden', now(), false),
+        ('${HIDDEN_COMMENT}', '${PUBLIC}', '${uid(3)}', 'hidden', now(), true),
         ('${COMMENT_ON_HIDDEN}', '${HIDDEN}', '${uid(1)}', 'on hidden', null, false),
         ('${COMMENT_ON_PRIVATE}', '${PRIVATE}', '${uid(3)}', 'on private', null, false),
         ('${PIA_COMMENT}', '${PUBLIC}', '${uid(3)}', 'from pia', null, false)`);
@@ -131,8 +131,15 @@ const hiddenCommentsStayHidden = async () => {
 };
 const reportsStayPrivate = async () => {
     await allowed(bob, `insert into blog.reports (post_id, reason) values ('${PUBLIC}', 'spam')`, 1);
-    for (const who of [bob, ann, ownerNoMfa]) {
-        assert.equal(await value(who, "select count(*) from blog.reports"), "0");
+    // Not even the admin with two-step login: who sent a report is in this table.
+    for (const who of ["anon", bob, ann, ownerNoMfa, owner]) {
+        for (const what of ["count(*)", "reporter_id"]) await refused(who, `select ${what} from blog.reports`);
+    }
+};
+const logStaysPrivate = async () => {
+    await allowed(owner, `select blog.admin_pause_user('${pia.id}', 'x')`);
+    for (const [who, lines] of [[bob, "0"], [ownerNoMfa, "0"], [owner, "1"]]) {
+        assert.equal(await value(who, "select count(*) from blog.admin_log"), lines);
     }
 };
 const pausedCannotWrite = async () => {
@@ -164,13 +171,14 @@ check("SECURITY DEFINER functions: exact list each client role may call", async 
         where n.nspname in ('blog', 'blog_private') and p.prosecdef and has_function_privilege('${role}', p.oid, 'execute')
         order by 1`)).rows.flat();
     assert.deepEqual(await callable("anon"), ["post_counts", "search_posts"]);
-    assert.deepEqual(await callable("service_role"), ["account_pictures"]);
+    assert.deepEqual(await callable("service_role"), ["account_pictures", "deleted_post_pictures"]);
     assert.deepEqual(await callable("authenticated"), [
-        "account_summary", "add_claps", "admin_delete_post", "admin_hide_comment", "admin_hide_post", "admin_link_post_owner",
-        "admin_merge_tags", "admin_pause_user", "admin_rename_tag", "admin_resolve_report", "admin_restore_comment",
-        "admin_restore_post", "admin_set_featured", "admin_unpause_user", "admin_update_settings",
+        "account_summary", "add_claps", "admin_activity", "admin_comments", "admin_delete_post", "admin_dismiss_reports",
+        "admin_hide_comment", "admin_hide_post", "admin_link_post_owner", "admin_merge_tags", "admin_overview",
+        "admin_pause_user", "admin_people", "admin_posts", "admin_rename_tag", "admin_reports", "admin_restore_comment",
+        "admin_restore_post", "admin_set_featured", "admin_tags", "admin_unpause_user", "admin_update_settings",
         "can_add_picture", "can_comment_on", "can_react_to_post", "can_write", "discard_edits", "ensure_my_profile",
-        "has_password", "is_admin", "post_counts", "publish_post", "save_post", "search_posts", "set_comment_hidden", "set_post_tags"]);
+        "has_password", "is_admin", "is_admin_account", "post_counts", "publish_post", "save_post", "search_posts", "set_comment_hidden", "set_post_tags"]);
 });
 check("table rights: exact list per client role", async () => {
     const r = await sys(`select grantee, privilege_type, string_agg(table_name, ' ' order by table_name)
@@ -180,7 +188,7 @@ check("table rights: exact list per client role", async () => {
     assert.deepEqual(r.rows, [
         ["anon", "SELECT", "comments follows post_tags posts profile_details profiles site_settings tags"],
         ["authenticated", "DELETE", "bookmarks comments follows posts"],
-        ["authenticated", "SELECT", "account_pauses admin_log bookmarks claps comments follows post_edits post_tags posts profile_details profiles reports site_settings tags"],
+        ["authenticated", "SELECT", "account_pauses admin_log bookmarks claps comments follows post_edits post_tags posts profile_details profiles site_settings tags"],
         ["service_role", "SELECT", "profiles site_settings"],
     ]);
 });
@@ -244,9 +252,9 @@ check("the emergency steps in the README take the new code out of sign-up", asyn
     assert.equal((await sys("select count(*) from pg_trigger where tgrelid = 'auth.users'::regclass and tgname like 'blog%'")).rows[0][0], "0");
 });
 check("closed sign-ups are enforced", async () => {
-    await allowed(owner, "select blog.admin_update_settings(p_signups_open => false)");
+    await allowed(owner, "select blog.admin_update_settings((select updated_at from blog.site_settings), p_signups_open => false)");
     assert.equal((await signUp(uid(9), "null")).ok, false);
-    await allowed(owner, "select blog.admin_update_settings(p_signups_open => true)");
+    await allowed(owner, "select blog.admin_update_settings((select updated_at from blog.site_settings), p_signups_open => true)");
     assert.ok((await signUp(uid(9), "null")).ok);
 });
 
@@ -513,8 +521,24 @@ check("post author can hide comments, but not undo the admin", async () => {
     await refused(bob, `select blog.set_comment_hidden('${OPEN_COMMENT}', false)`, "P0002");
     await allowed(owner, `select blog.admin_hide_comment('${OPEN_COMMENT}', 'rude')`);
     await refused(ann, `select blog.set_comment_hidden('${OPEN_COMMENT}', false)`, "P0002");
-    await allowed(owner, `select blog.admin_restore_comment('${OPEN_COMMENT}')`);
+    // The admin lets go, and the author's own choice still counts.
+    assert.equal(await value(owner, `select blog.admin_restore_comment('${OPEN_COMMENT}')`), "t");
+    assert.deepEqual(await lastLog(), { author_hides: true });
+    assert.deepEqual(await col(`select hidden_by, author_hides, hidden_reason is null from blog.admin_comments('all', '', '${OPEN_COMMENT}', 5, 0)`), ["author t t"]);
+    assert.equal(await value("anon", `select count(*) from blog.comments where id = '${OPEN_COMMENT}'`), "0");
+    await refused(owner, `select blog.admin_restore_comment('${OPEN_COMMENT}')`, "P0002");
+    await allowed(ann, `select blog.set_comment_hidden('${OPEN_COMMENT}', false)`);
     assert.equal(await value("anon", `select count(*) from blog.comments where id = '${OPEN_COMMENT}'`), "1");
+});
+check("a comment that only the admin hid is public again after that", async () => {
+    await allowed(owner, `select blog.admin_hide_comment('${OPEN_COMMENT}', 'rude')`);
+    for (const hide of [true, false]) await refused(ann, `select blog.set_comment_hidden('${OPEN_COMMENT}', ${hide})`, "P0002");
+    assert.equal(await value(owner, `select blog.admin_restore_comment('${OPEN_COMMENT}')`), "f");
+    assert.equal(await value("anon", `select count(*) from blog.comments where id = '${OPEN_COMMENT}'`), "1");
+    // Hidden and shown by the author, then by the admin: no choice of before is left over.
+    for (const hide of [true, false]) await allowed(ann, `select blog.set_comment_hidden('${OPEN_COMMENT}', ${hide})`);
+    await allowed(owner, `select blog.admin_hide_comment('${OPEN_COMMENT}', 'rude')`);
+    assert.equal(await value(owner, `select blog.admin_restore_comment('${OPEN_COMMENT}')`), "f");
 });
 check("closed comments are enforced, per post and for the whole site", async () => {
     const add = `insert into blog.comments (post_id, body) values ('${PUBLIC}', 'x')`;
@@ -524,7 +548,7 @@ check("closed comments are enforced, per post and for the whole site", async () 
     await noEffect(bob, edit);
     await allowed(ann, `update blog.posts set comments_closed = false where id = '${PUBLIC}'`, 1);
     await allowed(bob, add, 1);
-    await allowed(owner, "select blog.admin_update_settings(p_comments_open => false)");
+    await allowed(owner, "select blog.admin_update_settings((select updated_at from blog.site_settings), p_comments_open => false)");
     await refused(bob, add);
     await noEffect(bob, edit);
     await allowed(bob, `delete from blog.comments where id = '${OPEN_COMMENT}'`, 1);
@@ -556,7 +580,7 @@ check("anonymous sign-ins cannot write", () => refused({ ...bob, is_anonymous: t
 
 // Reports and admin ------------------------------------------------------------------------
 
-check("reports: one open per person and item, readable by the admin only", async () => {
+check("reports: one open per person and item, and nobody can look up who sent one", async () => {
     await reportsStayPrivate();
     await refused(bob, `insert into blog.reports (post_id, reason) values ('${PUBLIC}', 'again')`, "23505");
     await allowed(ann, `insert into blog.reports (post_id, reason) values ('${PUBLIC}', 'me too')`, 1);
@@ -564,15 +588,16 @@ check("reports: one open per person and item, readable by the admin only", async
     await refused(ann, `insert into blog.reports (comment_id, reason) values ('${OPEN_COMMENT}', 'rude')`, "23505");
     await refused(ann, `insert into blog.reports (post_id, comment_id, reason) values ('${LEGACY}', '${OPEN_COMMENT}', 'both')`, "23514");
     await refused(ann, "insert into blog.reports (reason) values ('nothing')", "23514");
-    const id = await value(owner, `select id from blog.reports where reporter_id = '${bob.id}'`);
-    await allowed(owner, `select blog.admin_resolve_report('${id}', 'dismissed', 'fine')`);
+    const seen = `'${(await sys("select array_agg(id) from blog.reports where post_id is not null")).rows[0][0]}'`;
+    await allowed(owner, `select blog.admin_dismiss_reports('post', '${PUBLIC}', ${seen}, 'fine')`);
     await allowed(bob, `insert into blog.reports (post_id, reason) values ('${PUBLIC}', 'new problem')`, 1);
 });
 
 const adminActions = async () => {
-    const report = (await sys(`insert into blog.reports (reporter_id, post_id, reason) values ('${bob.id}', '${PUBLIC}', 'x') returning id`)).rows[0][0];
+    const report = (await sys(`insert into blog.reports (reporter_id, post_id, reason) values ('${bob.id}', '${LEGACY}', 'x') returning id`)).rows[0][0];
     const tag = async (name) => (await sys(`select id from blog.tags where name = '${name}'`)).rows[0][0];
     const [shared, onlyHidden] = [await tag("shared"), await tag("only-hidden")];
+    // Some start from what the one before left, so the order matters.
     return [
         ["hide_post", `select blog.admin_hide_post('${PUBLIC}', 'reason')`],
         ["restore_post", `select blog.admin_restore_post('${PUBLIC}')`],
@@ -580,19 +605,45 @@ const adminActions = async () => {
         ["unfeature_post", `select blog.admin_set_featured('${PUBLIC}', false)`],
         ["hide_comment", `select blog.admin_hide_comment('${OPEN_COMMENT}', 'reason')`],
         ["restore_comment", `select blog.admin_restore_comment('${OPEN_COMMENT}')`],
-        ["link_post_owner", `select blog.admin_link_post_owner('${LEGACY}', '${bob.id}')`],
+        ["link_post_owner", `select blog.admin_link_post_owner('${LEGACY}', null, '${bob.id}')`],
         ["pause_user", `select blog.admin_pause_user('${bob.id}', 'reason')`],
         ["unpause_user", `select blog.admin_unpause_user('${bob.id}')`],
-        ["rename_tag", `select blog.admin_rename_tag(${shared}, 'Shared 2')`],
-        ["merge_tags", `select blog.admin_merge_tags(${onlyHidden}, ${shared})`],
-        ["resolve_report", `select blog.admin_resolve_report('${report}', 'resolved', 'done')`],
-        ["update_settings", "select blog.admin_update_settings(p_notice => 'Hello')"],
+        ["rename_tag", `select blog.admin_rename_tag(${shared}, 'shared', 'Shared 2')`],
+        ["merge_tags", `select blog.admin_merge_tags(${onlyHidden}, 'only-hidden', 'shared 2')`],
+        ["dismiss_reports", `select blog.admin_dismiss_reports('post', '${LEGACY}', array['${report}']::uuid[], 'fine')`],
+        ["update_settings", "select blog.admin_update_settings((select updated_at from blog.site_settings), p_notice => 'Hello')"],
         ["delete_post", `select blog.admin_delete_post('${HIDDEN}', 'Hidden soup')`],
     ];
 };
+const adminReads = [
+    "select * from blog.admin_overview()",
+    "select * from blog.admin_posts('all', '', null, 50, 0)",
+    "select * from blog.admin_comments('all', '', null, 50, 0)",
+    "select * from blog.admin_reports(true, 50, 0)",
+    "select * from blog.admin_people('all', '', 50, 0)",
+    "select * from blog.admin_tags('', 50, 0)",
+    "select * from blog.admin_activity(50, 0)",
+];
+const NOT_ADMIN = { "signed out": "anon", "the secret key": "service_role", "a user": bob, "a user with two-step login": { ...bob, aal: "aal2" },
+    "the owner without two-step login": ownerNoMfa, "the owner with a broken token": { id: owner.id, aal: null } };
+const readsAreForAdminOnly = async () => {
+    for (const [name, who] of Object.entries(NOT_ADMIN)) {
+        for (const sql of adminReads) {
+            const r = await db.as(who, sql);
+            assert.equal(r.code, "42501", `${name}: ${sql} ${r.message}`);
+        }
+    }
+};
+check("every admin page refuses everybody but the owner with two-step login", async () => {
+    await readsAreForAdminOnly();
+    await sys(`insert into blog.account_pauses (user_id, reason) values ('${bob.id}', 'x')`);
+    await readsAreForAdminOnly();
+    for (const sql of adminReads) await allowed(owner, sql);
+});
 check("every admin action fails for users, for signed-out visitors and for the owner without two-step login", async () => {
+    await sys(`insert into blog.account_pauses (user_id, reason) values ('${pia.id}', 'x')`);
     for (const [name, sql] of await adminActions()) {
-        for (const who of ["anon", "service_role", bob, { ...bob, aal: "aal2" }, ownerNoMfa, { id: owner.id, aal: null }]) {
+        for (const who of [...Object.values(NOT_ADMIN), pia]) {
             const r = await db.as(who, sql);
             assert.equal(r.code, "42501", `${name}: ${r.message}`);
         }
@@ -606,7 +657,7 @@ check("every admin action works for the owner and is logged exactly once", async
         const log = await sys("select count(*) over (), action, admin_id from blog.admin_log order by id desc limit 1");
         assert.deepEqual(log.rows[0], [String(actions.findIndex((a) => a[0] === name) + 1), name, owner.id]);
     }
-    const covered = actions.map(([, sql]) => sql.match(/blog\.(admin_\w+)/)[1]);
+    const covered = [...actions.map(([, sql]) => sql), ...adminReads].map((sql) => sql.match(/blog\.(admin_\w+)/)[1]);
     const all = (await sys("select proname from pg_proc where pronamespace = 'blog'::regnamespace and proname like 'admin\\_%'")).rows.flat();
     assert.deepEqual(all.filter((f) => !covered.includes(f)), []);
 
@@ -623,13 +674,13 @@ check("an admin action that fails leaves no log line", async () => {
     await refused(owner, `select blog.admin_delete_post('${HIDDEN}', 'hidden soup')`, "22023");
     await refused(owner, `select blog.admin_delete_post('${HIDDEN}', null)`, "22023");
     await refused(owner, `select blog.admin_delete_post('${PUBLIC}', 'Public soup')`, "P0002");
-    await refused(owner, `select blog.admin_link_post_owner('${PUBLIC}', '${bob.id}')`, "P0002");
+    await refused(owner, `select blog.admin_link_post_owner('${PUBLIC}', '${ann.id}', '${bob.id}')`, "P0002");
     await refused(owner, `select blog.admin_pause_user('${owner.id}', 'x')`, "22023");
-    await refused(owner, "select blog.admin_rename_tag((select id from blog.tags where name = 'shared'), 'ONLY-HIDDEN')", "23505");
+    await refused(owner, "select blog.admin_rename_tag((select id from blog.tags where name = 'shared'), 'shared', 'ONLY-HIDDEN')", "23505");
     assert.equal((await sys("select count(*) from blog.admin_log")).rows[0][0], "0");
 });
 check("admins and admin_log cannot be changed by any client role, nor the log by anyone", async () => {
-    await allowed(owner, "select blog.admin_update_settings(p_notice => 'x')");
+    await allowed(owner, "select blog.admin_update_settings((select updated_at from blog.site_settings), p_notice => 'x')");
     for (const who of ["anon", "service_role", bob, owner]) {
         await refused(who, "select * from blog.admins");
         await refused(who, `insert into blog.admins (user_id) values ('${bob.id}')`);
@@ -705,7 +756,9 @@ const mistakes = [
     ["bookmarks public", `alter policy "Your own bookmarks" on blog.bookmarks using (true)`, bookmarksStayPrivate],
     ["anyone can edit posts", `alter policy "Edit your own posts" on blog.posts using (true) with check (true)`, othersCannotEdit],
     ["hidden comments shown", `alter policy "Comments on posts you can read" on blog.comments using (true)`, hiddenCommentsStayHidden],
-    ["two-step login not checked", `create or replace function blog.is_admin() returns boolean language sql stable security definer set search_path = '' as 'select exists (select 1 from blog.admins where user_id = auth.uid())'`, reportsStayPrivate],
+    ["two-step login not checked", `create or replace function blog.is_admin() returns boolean language sql stable security definer set search_path = '' as 'select exists (select 1 from blog.admins where user_id = auth.uid())'`, logStaysPrivate],
+    ["the admin can look up who sent a report", "grant select (reporter_id) on blog.reports to authenticated", reportsStayPrivate],
+    ["an admin page without its check", "create or replace function blog_private.require_admin() returns void language sql set search_path = '' as 'select null::void'", readsAreForAdminOnly],
     ["pause not checked", `create or replace function blog_private.can_write() returns boolean language sql stable security definer set search_path = '' as 'select auth.uid() is not null'`, pausedCannotWrite],
     ["table without row-level security", "create table blog.oops (id int)", tablesAllHaveRls],
     ["function left open to PUBLIC", "create function blog.oops() returns int language sql set search_path = '' as 'select 1'", functionsAreLockedDown],
@@ -1061,4 +1114,192 @@ check("a token that outlives its account can change nothing", async () => {
         picture(PUBLIC, file(2)),
     ]) await refused(ann, act);
     await noEffect(ann, "delete from storage.objects");
+});
+
+// The admin tab --------------------------------------------------------------------------------
+
+const SETTINGS = "(select updated_at from blog.site_settings)";
+const lastLog = async () => JSON.parse((await sys("select details from blog.admin_log order by id desc limit 1")).rows[0][0]);
+const col = async (sql, who = owner) => (await allowed(who, sql)).rows.map((row) => row.join(" "));
+
+check("only the owner learns that the account is the admin's", async () => {
+    assert.equal(await value(ownerNoMfa, "select blog.is_admin_account()"), "t");
+    assert.equal(await value(bob, "select blog.is_admin_account()"), "f");
+    await refused("anon", "select blog.is_admin_account()");
+});
+
+const nothingOfDrafts = async () => {
+    await sys(`insert into blog.post_edits (post_id, title, content, cover_alt, tags) values ('${PUBLIC}', 'SECRET-EDIT', 'SECRET-EDIT', '', '{SECRET-EDIT}')`);
+    // Reported and commented on while it was public, then turned back by its author.
+    await sys(`insert into blog.posts (id, owner_id, title, content, status) values ('${pid(7)}', '${ann.id}', 'SECRET-DRAFT', 'SECRET-DRAFT', 'draft')`);
+    await sys(`insert into blog.comments (id, post_id, author_id, body) values ('${cid(7)}', '${pid(7)}', '${bob.id}', 'SECRET-DRAFT')`);
+    await sys(`insert into blog.reports (post_id, reason) values ('${pid(7)}', 'about the post')`);
+    await sys(`insert into blog.reports (comment_id, reason) values ('${cid(7)}', 'about the comment')`);
+    await sys(`insert into blog.admin_log (admin_id, action, target_type, target_id) values
+        ('${owner.id}', 'hide_post', 'post', '${pid(7)}'), ('${owner.id}', 'hide_comment', 'comment', '${cid(7)}')`);
+    await sys(`update blog.posts set title = 'SECRET-DRAFT' where id = '${DRAFT}'`);
+    for (const sql of adminReads) {
+        const { rows } = await allowed(owner, sql);
+        assert.doesNotMatch(JSON.stringify(rows), /SECRET|only-draft|example\.test/, sql);
+    }
+    assert.equal((await col("select about from blog.admin_reports(true, 50, 0)")).length, 2, "but they can still be dismissed");
+};
+check("no admin page shows a draft, a waiting change, a tag of a draft or an email address", nothingOfDrafts);
+check("the tests catch: a draft in the admin tab", async () => {
+    const source = (await sys("select pg_get_functiondef('blog.admin_reports(boolean, integer, integer)'::regprocedure)")).rows.flat().join("\n");
+    await sys(source.replaceAll("case when p.status = 'published' then", "case when true then"));
+    await assert.rejects(nothingOfDrafts, { name: "AssertionError" });
+});
+
+check("admin posts: filters, search, one post, pages", async () => {
+    const titles = (show, words = "", id = "null", limit = 50, offset = 0) =>
+        col(`select title from blog.admin_posts('${show}', $q$${words}$q$, ${id}, ${limit}, ${offset}) order by title`);
+    await sys(`insert into blog.reports (reporter_id, post_id, reason) values ('${bob.id}', '${PUBLIC}', 'x')`);
+    await sys(`update blog.posts set featured = true where id = '${PRIVATE}'`);
+    assert.deepEqual(await titles("all"), ["Hidden soup", "Old soup", "Private soup", "Public soup"]);
+    assert.deepEqual(await titles("hidden"), ["Hidden soup"]);
+    assert.deepEqual(await titles("featured"), ["Private soup"]);
+    assert.deepEqual(await titles("reported"), ["Public soup"]);
+    assert.deepEqual(await titles("unlinked"), ["Old soup"]);
+    assert.deepEqual(await titles("linked"), []);
+    assert.deepEqual(await titles("all", " OLD author "), ["Old soup"]);
+    assert.deepEqual(await titles("all", "pia"), ["Private soup"]);
+    assert.deepEqual(await titles("all", "%"), [], "% is a normal sign");
+    assert.deepEqual(await titles("all", "", `'${HIDDEN}'`), ["Hidden soup"]);
+    assert.deepEqual(await titles("all", "", `'${DRAFT}'`), []);
+    const pages = [...await titles("all", "", "null", 3, 0), ...await titles("all", "", "null", 3, 3)];
+    assert.deepEqual(pages.sort(), await titles("all"));
+    await sys(picture(HIDDEN));
+    assert.deepEqual(await col(`select claps, comments, pictures, reports, first_site from blog.admin_posts('hidden', '', null, 5, 0)`), ["4 1 1 0 f"]);
+    assert.deepEqual(await col(`select claps, first_site, owner_id is null from blog.admin_posts('unlinked', '', null, 5, 0)`), ["5 t t"]);
+});
+
+check("admin comments, people and tags", async () => {
+    assert.equal((await col("select id from blog.admin_comments('all', '', null, 50, 0)")).length, 5);
+    assert.deepEqual(await col("select body, hidden_by from blog.admin_comments('hidden', '', null, 50, 0)"), ["hidden author"]);
+    assert.deepEqual(await col("select body from blog.admin_comments('all', 'FROM PIA', null, 50, 0)"), ["from pia"]);
+    assert.deepEqual(await col(`select body from blog.admin_comments('all', '', '${OPEN_COMMENT}', 50, 0)`), ["open"]);
+    await sys(`insert into blog.account_pauses (user_id, reason) values ('${bob.id}', 'spam')`);
+    assert.deepEqual(await col("select username, posts, comments, pause_reason from blog.admin_people('paused', '', 50, 0)"), ["bob 0 1 spam"]);
+    assert.deepEqual(await col("select username, posts, is_admin from blog.admin_people('all', '', 50, 0) order by 1"),
+        ["ann 2 f", "bob 0 f", "olive 0 t", "pia 1 f"]);
+    assert.deepEqual(await col("select name, posts, drafts from blog.admin_tags('', 50, 0)"), ["only-hidden 1 0", "only-private 1 0", "shared 3 1"]);
+});
+
+const reported = async (what) => (await sys(`select ${what} from blog.reports group by status order by status`)).rows.map((row) => row.join(" "));
+check("hiding closes every open report about that thing, and only those", async () => {
+    const report = (who, target) => allowed(who, `insert into blog.reports (${target}, reason) values
+        ('${target === "post_id" ? PUBLIC : OPEN_COMMENT}', 'x')`, 1);
+    await report(bob, "post_id");
+    await report(pia, "post_id");
+    await report(ann, "comment_id");
+    assert.deepEqual(await col("select about, jsonb_array_length(reports) from blog.admin_reports(true, 50, 0) order by 1"), ["comment 1", "post 2"]);
+    assert.equal(await value(owner, `select blog.admin_hide_post('${PUBLIC}', 'advert', 'seen before')`), "2");
+    assert.deepEqual(await lastLog(), { reason: "advert", reports: 2 });
+    assert.deepEqual(await reported("status, count(*), min(admin_note)"), ["open 1 ", "resolved 2 seen before"]);
+    assert.equal(await value(owner, `select blog.admin_hide_comment('${OPEN_COMMENT}', 'rude')`), "1");
+    assert.deepEqual(await reported("status, count(*)"), ["resolved 3"]);
+    assert.deepEqual(await col("select about, outcome, hidden_by, note from blog.admin_reports(false, 50, 0) order by 1"),
+        ["comment resolved admin ", "post resolved admin seen before"]);
+    // Neither the person who wrote it nor the one who reported it can read any of this.
+    for (const who of [ann, bob]) await refused(who, "select count(*) from blog.reports");
+});
+
+check("a page that is out of date changes nothing", async () => {
+    const conflict = (sql) => refused(owner, sql, "PT409");
+    const before = (await sys("select count(*) from blog.admin_log")).rows[0][0];
+    await allowed(bob, `insert into blog.reports (post_id, reason) values ('${PUBLIC}', 'x')`, 1);
+    await conflict(`select blog.admin_dismiss_reports('post', '${PUBLIC}', '{}')`);
+    await conflict(`select blog.admin_dismiss_reports('post', '${PUBLIC}', null)`);
+    await refused(owner, `select blog.admin_dismiss_reports('comment', '${PUBLIC}', '{}')`, "P0002");
+    await refused(owner, `select blog.admin_dismiss_reports('x', '${PUBLIC}', '{}')`, "22023");
+    await conflict(`select blog.admin_link_post_owner('${LEGACY}', '${ann.id}', '${bob.id}')`);
+    await conflict(`select blog.admin_link_post_owner('${LEGACY}', null, null)`);
+    await conflict("select blog.admin_rename_tag((select id from blog.tags where name = 'shared'), 'before', 'after')");
+    await conflict("select blog.admin_merge_tags((select id from blog.tags where name = 'shared'), 'before', 'only-hidden')");
+    await conflict("select blog.admin_update_settings(now() - interval '1 day', p_notice => 'old page')");
+    await conflict("select blog.admin_update_settings(null, p_notice => 'old page')");
+    await refused(owner, `select blog.admin_set_featured('${PUBLIC}', false)`, "P0002");
+    await refused(owner, `select blog.admin_restore_comment('${HIDDEN_COMMENT}')`, "P0002");
+    await refused(owner, "select blog.admin_merge_tags((select id from blog.tags where name = 'shared'), 'shared', 'SHARED')", "P0002");
+    await refused(owner, "select blog.admin_merge_tags((select id from blog.tags where name = 'shared'), 'shared', 'nowhere')", "P0002");
+    assert.equal((await sys("select count(*) from blog.admin_log")).rows[0][0], before);
+});
+
+check("tags: a rename and a merge say how many posts changed, and lose none", async () => {
+    const tag = "(select id from blog.tags where name = 'only-private')";
+    assert.equal(await value(owner, `select blog.admin_merge_tags(${tag}, 'only-private', '#Only-Hidden')`), "1");
+    assert.deepEqual(await lastLog(), { from: "only-private", into: "only-hidden", posts: 1 });
+    assert.deepEqual(await col("select name, posts from blog.admin_tags('only', 50, 0)"), ["only-hidden 2"]);
+    assert.equal(await value(owner, "select blog.admin_rename_tag((select id from blog.tags where name = 'shared'), 'shared', ' #Shared ')"), "4");
+    await refused(owner, "select blog.admin_rename_tag((select id from blog.tags where name = 'Shared'), 'Shared', ' # ')", "23502");
+});
+
+check("the switches: only what changed is in the log", async () => {
+    await allowed(owner, `select blog.admin_update_settings(${SETTINGS}, p_signups_open => false, p_notice => '')`);
+    assert.deepEqual(await lastLog(), { signups_open: false });
+    await refused(owner, `select blog.admin_update_settings(${SETTINGS}, p_notice => repeat('x', 301))`, "23514");
+});
+
+check("the log has today's names, and no names of what is gone", async () => {
+    await allowed(owner, `select blog.admin_hide_post('${PUBLIC}', 'advert')`);
+    await allowed(owner, `select blog.admin_pause_user('${bob.id}', 'spam')`);
+    await allowed(owner, `select blog.admin_link_post_owner('${LEGACY}', null, '${bob.id}')`);
+    await allowed(owner, `select blog.admin_link_post_owner('${LEGACY}', '${bob.id}', null)`);
+    const names = () => col("select action, coalesce(name, '-'), coalesce(other_name, '-'), by_you from blog.admin_activity(50, 0)");
+    assert.deepEqual(await names(), ["link_post_owner Old soup bob t", "link_post_owner Old soup bob t", "pause_user bob - t", "hide_post Public soup - t"]);
+    for (const who of [ann, bob]) await allowed("supabase_auth_admin", `delete from auth.users where id = '${who.id}'`, 1);
+    assert.deepEqual(await names(), ["link_post_owner Old soup - t", "link_post_owner Old soup - t", "pause_user - - t", "hide_post - - t"]);
+});
+
+// Delete forever
+const pictureIn = (post, id) => `insert into storage.objects (bucket_id, name, owner_id) values ('post-pictures', '${post}/${id}.png', '${ann.id}')`;
+const fileId = (n) => `4000000${n}-0000-4000-8000-000000000000`;
+const filesOf = async () => (await db.as("service_role", `select file, used from blog.deleted_post_pictures('${HIDDEN}')`)).rows
+    .map(([name, used]) => `${name.split("/")[1][7]} ${used === "t" ? "stays" : "goes"}`);
+const sharedFilesStay = async () => {
+    const GONE = pid(8);
+    for (const n of [1, 2, 3, 4]) await sys(pictureIn(HIDDEN, fileId(n)));
+    await sys(pictureIn(GONE, fileId(5)));
+    await sys(pictureIn(PUBLIC, fileId(6)));
+    const shows = (...ids) => ids.map((n) => `<img src="/pictures/x/${fileId(n)}.png">`).join("");
+    // 5: from the folder of a post that is gone. 6: belongs to a post that is still there.
+    await sys(`update blog.posts set content = '${shows(1, 5, 6)}' where id = '${HIDDEN}'`);
+    await sys(`update blog.posts set content = '${shows(2)}' where id = '${PRIVATE_DRAFT}'`);
+    await sys(`update blog.posts set cover_url = '/pictures/x/${fileId(3).toUpperCase()}.png' where id = '${LEGACY}'`);
+    await sys(`insert into blog.post_edits (post_id, title, content, cover_alt, tags) values ('${PUBLIC}', 't', '${shows(4)}', '', '{}')`);
+    assert.deepEqual(await filesOf(), [], "nothing for a post that is still there");
+    await allowed(owner, `select blog.admin_delete_post('${HIDDEN}', 'Hidden soup')`);
+    assert.deepEqual(await filesOf(), ["1 goes", "2 stays", "3 stays", "4 stays", "5 goes"]);
+};
+check("delete forever: which picture files go, and which another post still needs", async () => {
+    await sharedFilesStay();
+    assert.deepEqual(await col("select name, files, details from blog.admin_activity(1, 0)"), [` 5 {"title": "Hidden soup"}`]);
+    // An upload that ended after the post was deleted, so the log does not know its name.
+    await sys(pictureIn(HIDDEN, fileId(8)));
+    assert.deepEqual(await filesOf(), ["1 goes", "2 stays", "3 stays", "4 stays", "8 goes", "5 goes"]);
+    assert.deepEqual(await col("select files from blog.admin_activity(1, 0)"), ["6"]);
+    // The author can use the same id for a new post. Then its files are not ours any more.
+    await sys(`insert into blog.posts (id, owner_id, title) values ('${HIDDEN}', '${ann.id}', 'again')`);
+    assert.deepEqual(await filesOf(), []);
+    assert.deepEqual(await col("select files from blog.admin_activity(1, 0)"), ["0"]);
+    await sys(`delete from blog.posts where id = '${HIDDEN}'`);
+    await sys("delete from storage.objects");
+    assert.deepEqual(await filesOf(), []);
+    assert.deepEqual(await col("select files from blog.admin_activity(1, 0)"), ["0"]);
+    await refused(owner, `select * from blog.deleted_post_pictures('${HIDDEN}')`);
+    // Deleted by its author, not by the admin: not our business.
+    await sys(pictureIn(PUBLIC, fileId(7)));
+    await sys(`insert into blog.admin_log (admin_id, action, target_type, target_id) values ('${owner.id}', 'hide_post', 'post', '${PUBLIC}')`);
+    await allowed(ann, `delete from blog.posts where id = '${PUBLIC}'`, 1);
+    assert.deepEqual((await db.as("service_role", `select * from blog.deleted_post_pictures('${PUBLIC}')`)).rows, []);
+});
+check("the tests catch: a shared picture that is not kept", async () => {
+    await sys("create or replace function blog_private.picture_ids(p_text text) returns setof text language sql immutable set search_path = '' as $$ select null::text $$");
+    await assert.rejects(sharedFilesStay, { name: "AssertionError" });
+});
+check("an admin action never touches the tables of the first site", async () => {
+    const { rows } = await sys(`select p.proname from pg_proc p where p.pronamespace in ('blog'::regnamespace, 'blog_private'::regnamespace)
+        and p.prosrc ~ '\\mpublic\\.'`);
+    assert.deepEqual(rows, []);
 });

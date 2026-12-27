@@ -30,6 +30,8 @@ export async function Comments({ post, viewer, open, steps }: Props) {
       createdAt: row.createdAt,
       edited: row.edited,
       hidden,
+      // Why, for the one who wrote it. Others with a look at hidden comments do without it.
+      reason: mine ? row.hiddenReason : null,
       can: {
         reply: open && !paused && row.parentId === null && !hidden,
         edit: open && !paused && mine,

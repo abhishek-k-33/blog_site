@@ -88,3 +88,39 @@ test("the same batch of claps twice at the same moment counts once", async () =>
     assert.equal((await waiting).rows[0][0], "3");
     await b.must("commit");
 });
+
+// The admin in two tabs. Each pair: the first wins, the second is told and changes nothing.
+const asAdmin = async (s) => {
+    await s.must("begin");
+    await s.must(`select set_config('request.jwt.claims', '{"sub":"${user}","aal":"aal2"}', true)`);
+    await s.must("set local role authenticated");
+};
+const settings = (value) => `select blog.admin_update_settings((select updated_at from blog.site_settings), p_notice => '${value}')`;
+for (const [name, prepare, first, second, code] of [
+    ["hiding a post", `update blog.posts set hidden_at = null, hidden_reason = null`,
+        `select blog.admin_hide_post('${post}', 'one')`, `select blog.admin_hide_post('${post}', 'two')`, "P0002"],
+    ["showing a post again and deleting it", `update blog.posts set hidden_at = now(), hidden_reason = 'x'`,
+        `select blog.admin_restore_post('${post}')`, `select blog.admin_delete_post('${post}', 'x')`, "P0002"],
+    ["renaming a tag", "delete from blog.tags; insert into blog.tags (name) values ('a')",
+        "select blog.admin_rename_tag((select max(id) from blog.tags), 'a', 'b')",
+        "select blog.admin_rename_tag((select max(id) from blog.tags), 'a', 'c')", "PT409"],
+    ["changing the notice", "select 1", settings("one"), settings("two"), "PT409"],
+]) {
+    test(`the admin twice at once, ${name}`, async () => {
+        await watcher.must("insert into blog.admins (user_id) values ('" + user + "') on conflict do nothing");
+        for (const sql of prepare.split("; ")) await watcher.must(sql);
+        // The tests around this one may have left a tag nobody uses; the admin reads only used ones.
+        await watcher.must(`insert into blog.post_tags select '${post}', id from blog.tags on conflict do nothing`);
+        const lines = async () => Number((await watcher.must("select count(*) from blog.admin_log")).rows[0][0]);
+        const before = await lines();
+        await asAdmin(a);
+        await asAdmin(b);
+        await a.must(first);
+        const waiting = b.query(second);
+        await waitForLock();
+        await a.must("commit");
+        assert.equal((await waiting).code, code);
+        await b.must("rollback");
+        assert.equal(await lines(), before + 1);
+    });
+}

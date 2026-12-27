@@ -6,7 +6,8 @@ import { Message } from "@/components/message";
 import { SignInIsOff } from "@/components/sign-in-is-off";
 import { LINK_PROBLEMS } from "@/lib/auth/errors";
 import { safeNext } from "@/lib/auth/safe-next";
-import { getViewer, signUpsClosed } from "@/lib/auth/viewer";
+import { getViewer } from "@/lib/auth/viewer";
+import { siteSettings } from "@/lib/site-settings";
 import { supabaseForRequest } from "@/lib/supabase/client";
 import { SignUpForm } from "../forms";
 import { GoogleButton } from "../google-button";
@@ -17,7 +18,7 @@ export default async function SignUpPage({ searchParams }: PageProps<"/signup">)
   const next = safeNext((await searchParams).next);
   if (await getViewer()) redirect(next);
   const supabase = await supabaseForRequest();
-  const closed = supabase && (await signUpsClosed(supabase));
+  const closed = supabase && !(await siteSettings()).signUpsOpen;
 
   return (
     <Door title={["Pull up", "a chair."]} text="Write one line or a whole page. Anyone can read it.">

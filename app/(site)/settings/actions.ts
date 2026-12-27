@@ -9,12 +9,14 @@ import { justUsedGoogle } from "@/lib/account/proof";
 import { removeAccount, removePictures } from "@/lib/account/remove";
 import { checkPassword, readAccount, readSummary, type Account } from "@/lib/account/server";
 import { LOST_PASSWORD, whatGoes, whatStays } from "@/lib/account/words";
+import { getAdmin } from "@/lib/admin/account";
 import {
   isEmailLimit,
   isTooMany,
   isUnreachable,
   nameProblem,
   passwordProblem,
+  SECOND_STEP,
   TOO_MANY,
   UNREACHABLE,
 } from "@/lib/auth/errors";
@@ -42,10 +44,11 @@ const log = (what: string, error: { code?: string; status?: number; message?: st
 
 type Asking = { supabase: Client; viewer: Viewer };
 
-async function whoAsks(user: unknown): Promise<Asking | { message: string }> {
+/** `signedOut`: this browser has no login any more, so only signing in helps. */
+async function whoAsks(user: unknown): Promise<Asking | { message: string; signedOut?: true }> {
   const supabase = await supabaseForRequest();
   const viewer = await getViewer();
-  if (!supabase || !viewer) return { message: SIGNED_OUT };
+  if (!supabase || !viewer) return { message: SIGNED_OUT, signedOut: true };
   return viewer.id === user ? { supabase, viewer } : { message: OTHER_PERSON };
 }
 
@@ -161,9 +164,15 @@ async function provedByPassword(
 }
 
 /** Answers that both changes can get from Supabase. Null: something else. */
-function changeProblem(error: { code?: string; status?: number; name?: string }): string | null {
+async function changeProblem(error: {
+  code?: string;
+  status?: number;
+  name?: string;
+}): Promise<string | null> {
   if (error.code === "insufficient_aal") {
-    return "This account uses two-step login. Sign in with the code from your phone first, then try again.";
+    return (await getAdmin())
+      ? "This account uses two-step login. Sign in with the code from your phone first, then try again."
+      : SECOND_STEP;
   }
   if (error.code === "reauthentication_needed") {
     return "You signed in a while ago. Sign out, sign in again, then change it.";
@@ -208,7 +217,7 @@ export async function changeEmail(_: FormState, form: FormData): Promise<FormSta
     // address, must look like every other answer.
     const secret = error.code === "email_exists" || isEmailLimit(error);
     if (!secret) {
-      const problem = changeProblem(error);
+      const problem = await changeProblem(error);
       log("changing the email", error);
       return { values, message: problem ?? FAILED };
     }
@@ -241,7 +250,7 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
     if (error.code === "current_password_mismatch") {
       return { errors: { currentPassword: "This is not your current password." } };
     }
-    return { message: isUnreachable(error) ? LOST_PASSWORD : (changeProblem(error) ?? FAILED) };
+    return { message: isUnreachable(error) ? LOST_PASSWORD : ((await changeProblem(error)) ?? FAILED) };
   }
   return { done: "Your new password is saved. You are signed out everywhere else." };
 }
@@ -263,6 +272,12 @@ export type DeletionFacts = {
   google: string;
 };
 
+type Refused = { problem: string; signedOut?: true };
+const refusedFor = ({ message, signedOut }: { message: string; signedOut?: true }): Refused => ({
+  problem: message,
+  signedOut,
+});
+
 /** Ways to say who you are. A password beats Google: only without one, Google is asked. */
 const proofFor = (account: Account, viewer: Viewer): DeletionFacts["proof"] => {
   if (account.hasPassword || account.google === null) return "password";
@@ -270,9 +285,9 @@ const proofFor = (account: Account, viewer: Viewer): DeletionFacts["proof"] => {
 };
 
 /** What the box says, counted at the moment it opens. Deletes nothing. */
-export async function askToDelete(user: unknown): Promise<DeletionFacts | { problem: string }> {
+export async function askToDelete(user: unknown): Promise<DeletionFacts | Refused> {
   const asking = await whoAsks(user);
-  if ("message" in asking) return { problem: asking.message };
+  if ("message" in asking) return refusedFor(asking);
   if (!accountTools()) return { problem: UNAVAILABLE };
   try {
     const [account, summary] = await Promise.all([
@@ -294,9 +309,9 @@ export async function askToDelete(user: unknown): Promise<DeletionFacts | { prob
 }
 
 /** Starts a new Google sign-in, as proof. Coming back deletes nothing: the button must be pressed. */
-export async function proveWithGoogle(user: unknown): Promise<{ url: string } | { problem: string }> {
+export async function proveWithGoogle(user: unknown): Promise<{ url: string } | Refused> {
   const asking = await whoAsks(user);
-  if ("message" in asking) return { problem: asking.message };
+  if ("message" in asking) return refusedFor(asking);
   const account = await readAccount(asking.supabase).catch(() => null);
   const { data, error } = await asking.supabase.auth.signInWithOAuth({
     provider: "google",
@@ -317,7 +332,7 @@ export async function proveWithGoogle(user: unknown): Promise<{ url: string } | 
 }
 
 const deletion = z.object({ user: z.string(), password: z.string().max(1000).optional() });
-export type DeletionProblem = { problem: string; wrongPassword?: boolean; needsGoogle?: boolean };
+export type DeletionProblem = Refused & { wrongPassword?: boolean; needsGoogle?: boolean };
 
 /** An upload that was on its way ends within ten seconds (lib/supabase/client.ts). */
 const LATE = 15_000;
@@ -326,7 +341,7 @@ const LATE = 15_000;
 export async function deleteAccount(input: unknown): Promise<DeletionProblem> {
   const { data } = deletion.safeParse(input);
   const asking = await whoAsks(data?.user);
-  if ("message" in asking) return { problem: asking.message };
+  if ("message" in asking) return refusedFor(asking);
   const { viewer, supabase } = asking;
   const tools = accountTools();
   if (!tools) return { problem: UNAVAILABLE };

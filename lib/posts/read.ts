@@ -337,12 +337,6 @@ export async function readFollowing(viewerId: string, personId: string | null): 
   return Boolean(data);
 }
 
-/** The switch for the whole site. Unknown counts as open: the database decides anyway. */
-export async function commentsAreOpen(): Promise<boolean> {
-  const { data } = await (await client()).from("site_settings").select("comments_open").maybeSingle();
-  return data?.comments_open !== false;
-}
-
 const previewSchema = z.object({
   title: z.string(),
   preview: z.string(),
@@ -387,6 +381,7 @@ const commentSchema = z
     body: z.string(),
     hidden_at: z.string().nullable(),
     hidden_by_admin: z.boolean(),
+    hidden_reason: z.string().nullable(),
     created_at: z.string(),
     updated_at: z.string(),
     author: z.object({ username: z.string(), display_name: z.string() }).nullable(),
@@ -403,6 +398,7 @@ const commentSchema = z
     /** The database changes this time only when the words change. */
     edited: row.updated_at !== row.created_at,
     hidden: row.hidden_by_admin ? ("admin" as const) : row.hidden_at ? ("author" as const) : null,
+    hiddenReason: row.hidden_reason,
   }));
 export type Comment = z.output<typeof commentSchema>;
 
@@ -430,7 +426,7 @@ export async function readComments(
     const query = supabase
       .from("comments")
       .select(
-        "id, parent_id, author_id, legacy_author_name, legacy_quote, body, hidden_at, hidden_by_admin, created_at, updated_at, author:profiles!comments_author_id_fkey(username, display_name)",
+        "id, parent_id, author_id, legacy_author_name, legacy_quote, body, hidden_at, hidden_by_admin, hidden_reason, created_at, updated_at, author:profiles!comments_author_id_fkey(username, display_name)",
       )
       .eq("post_id", post.id);
     if (!viewerId) return query.is("hidden_at", null);

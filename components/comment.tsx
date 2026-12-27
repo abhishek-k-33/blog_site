@@ -24,6 +24,8 @@ export type ShownComment = {
   createdAt: string;
   edited: boolean;
   hidden: boolean;
+  /** Why the admin hid it. Only for the one who wrote it. */
+  reason: string | null;
   can: { reply: boolean; edit: boolean; remove: boolean; report: boolean; hide: boolean };
 };
 
@@ -168,6 +170,12 @@ export function Comment({ comment, postId, userId }: Props) {
           />
         ) : (
           <p className="whitespace-pre-line wrap-anywhere">{comment.body}</p>
+        )}
+
+        {comment.reason && (
+          <p className="mt-1 text-t1 wrap-anywhere">
+            <b className="font-semibold">Hidden by the admin.</b> Reason: {comment.reason}
+          </p>
         )}
 
         {Object.values(can).some(Boolean) && (

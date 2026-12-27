@@ -1,13 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { hasAdminAccount } from "@/lib/admin/is-admin";
 import { supabaseConfig } from "@/lib/config";
 import { contentSecurityPolicy } from "@/lib/csp";
+import { firstPart, isPage } from "@/lib/pages";
 import { pickOrigin } from "@/lib/site-origin";
 import { isSessionCookie, newClient } from "@/lib/supabase/client";
 
 /**
  * Runs before every page: sets the Content-Security-Policy and renews the session
- * when it is about to expire. It never decides who may see something; pages and
- * actions check that themselves.
+ * when it is about to expire. Who may see something is decided by the pages and actions
+ * themselves. One thing comes on top of that: for everybody but the admin, an admin address
+ * is handled as what it is for them, an address that no page has.
  */
 export async function proxy(request: NextRequest) {
   const config = supabaseConfig();
@@ -37,6 +40,7 @@ export async function proxy(request: NextRequest) {
 
   const renewed: Parameters<Parameters<typeof newClient>[2]["setAll"]>[0] = [];
   const cacheHeaders: Record<string, string> = {};
+  let isAdmin = false;
 
   if (config && request.cookies.getAll().some(({ name }) => isSessionCookie(name))) {
     const supabase = newClient(config, https, {
@@ -49,12 +53,17 @@ export async function proxy(request: NextRequest) {
         Object.assign(cacheHeaders, headers);
       },
     });
-    await supabase.auth.getClaims();
+    const { data } = await supabase.auth.getClaims();
+    isAdmin = Boolean(data) && firstPart(pathname) === "admin" && (await hasAdminAccount(supabase));
   }
 
   const headers = new Headers(request.headers);
   headers.set("Content-Security-Policy", csp); // Next.js reads the nonce from here
-  const response = NextResponse.next({ request: { headers } });
+  // An unknown address and an admin address go the same way, or the headers would differ.
+  const response =
+    !isPage(pathname) && !isAdmin
+      ? NextResponse.rewrite(new URL("/not-here", request.url), { request: { headers } })
+      : NextResponse.next({ request: { headers } });
 
   response.headers.set("Content-Security-Policy", csp);
   // Pages differ per visitor (header, theme), so no shared cache may keep them.

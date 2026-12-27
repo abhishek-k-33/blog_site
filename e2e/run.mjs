@@ -3,6 +3,7 @@
 //   pnpm test:e2e --no-build      use the last build
 //   pnpm test:e2e --keep          start everything with sample posts and leave it running (Ctrl+C stops it)
 //   pnpm test:e2e auth            only the files with "auth" in the name
+//   pnpm test:e2e --shard=1/3     only the first of three parts (GitHub runs the three side by side)
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
@@ -12,6 +13,8 @@ import {
   GATEWAY_URL,
   KEYS,
   loadSample,
+  loadSampleAdmin,
+  SAMPLE_ADMIN,
   SAMPLE_LOGIN,
   startStack,
   stopContainers,
@@ -61,9 +64,12 @@ const stopSite = () =>
 
 const tests = (project) =>
   new Promise((resolve) => {
+    // Each part has its own folder: Playwright empties it first, and with one for all the
+    // traces of a failed test would be gone after the next part.
+    const output = `test-results/${project}`;
     const child = spawn(
       "node_modules/.bin/playwright",
-      ["test", "--project", project, "--pass-with-no-tests", ...args],
+      ["test", "--project", project, "--output", output, "--pass-with-no-tests", ...args],
       {
         stdio: "inherit",
         env: {
@@ -95,7 +101,9 @@ loadSample();
 const settings = { SUPABASE_URL: GATEWAY_URL, SUPABASE_ANON_KEY: KEYS.anon, SITE_URL: APP_URL };
 await startSite({ ...settings, SUPABASE_SERVICE_ROLE_KEY: KEYS.service });
 if (keep) {
+  loadSampleAdmin();
   console.log(`Sign in with ${SAMPLE_LOGIN.email} and the password ${SAMPLE_LOGIN.password}`);
+  console.log(`The admin is ${SAMPLE_ADMIN.email}, with the same password. For a code: node e2e/totp.mjs`);
   console.log(`Running at ${APP_URL}. Emails: ${GATEWAY_URL}/mails. Ctrl+C stops everything.`);
   await new Promise(() => {});
 }
