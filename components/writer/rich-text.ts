@@ -8,7 +8,7 @@ import { extensions } from "./schema";
 
 /**
  * The text part of the editor. This file brings Tiptap with it, so it is loaded only on the
- * editor pages, and only by writer.tsx.
+ * editor pages, and only by use-open-editor.ts.
  */
 
 export type TextState = {

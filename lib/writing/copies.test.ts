@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { clearPost, copiesOf, copyKey, findCopies, forgetAccount, writeCopy } from "./copies";
+import { clearPost, copiesOf, copyKey, findCopies, forgetAccount, unsavedCopies, writeCopy } from "./copies";
 import { EMPTY_DRAFT } from "./draft";
 
 function fakeStore(room = Infinity) {
@@ -45,6 +45,15 @@ test("one tab removes only its own copy; clearing removes ours and nothing else"
   expect(findCopies(store, "ann", "p1")).toHaveLength(1);
   clearPost(store, "ann", "p1");
   expect([...store.map.keys()]).toEqual(["theme", copyKey("ann", "p2", "tab2")]);
+});
+
+test("a copy of text that was saved after all is removed and not offered", () => {
+  const store = fakeStore();
+  writeCopy(store, copyKey("ann", "p1", "tab1"), at(3), draft("saved"));
+  writeCopy(store, copyKey("ann", "p1", "tab2"), at(3), draft("lost"));
+  const found = unsavedCopies(store, "ann", "p1", ({ content }) => content === "saved");
+  expect(found.map((copy) => copy.draft.content)).toEqual(["lost"]);
+  expect([...store.map.keys()]).toEqual([copyKey("ann", "p1", "tab2")]);
 });
 
 test("a full or broken store is no accident", () => {

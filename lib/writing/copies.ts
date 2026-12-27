@@ -90,6 +90,19 @@ export function findCopies(store: Store, userId: string, postId: string | null):
     .sort((a, b) => b.at - a.at);
 }
 
+/** The same, without those that were saved after all: there only the answer was lost. They are removed. */
+export const unsavedCopies = (
+  store: Store,
+  userId: string,
+  postId: string | null,
+  isSaved: (draft: Draft) => boolean,
+): Copy[] =>
+  findCopies(store, userId, postId).filter((copy) => {
+    const same = isSaved(copy.draft);
+    if (same) store.removeItem(copy.key);
+    return !same;
+  });
+
 /** All copies of one account. Not empty: there is text that is only in this browser. */
 export const copiesOf = (store: Store, userId: string): Copy[] =>
   keysOf(store, userId).flatMap((key) => read(store, key) ?? []);
