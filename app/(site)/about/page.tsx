@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlainPage } from "@/components/plain-page";
+import { CONTACT } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "About",
@@ -38,7 +39,10 @@ export default function AboutPage() {
       </p>
       <h2>The cat</h2>
       <p>Her name is Mero. She lives on the desk.</p>
-      {/* OWNER: a way to reach you goes here and in app/(site)/privacy/page.tsx. */}
+      <h2>Write to us</h2>
+      <p>
+        Questions, or something is broken? Write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+      </p>
     </PlainPage>
   );
 }

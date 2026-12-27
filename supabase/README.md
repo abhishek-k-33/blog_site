@@ -21,6 +21,7 @@ Nothing here has been run on the live project yet.
 | `migrations/..._blog_account.sql` | Saving the profile, and which pictures go when an account is deleted |
 | `migrations/..._blog_admin_pages.sql` | What the admin tab reads, and newer versions of some admin actions |
 | `copy-old-data.sql` | **Draft, do not run yet.** Copies old posts into `blog` at launch (M9) |
+| `backup.sh` | Makes a backup of the live database on your own computer. Only reads |
 | `tests/` | The tests, invented data, and a small stand-in for Supabase (test only) |
 
 ## Tables
@@ -64,7 +65,7 @@ It starts a small Postgres 17 without any network, runs everything, prints PASS 
 
 Only the owner does this, and only when we get there.
 
-1. **Make a backup** (Dashboard, Database, Backups, or an export) and try the steps on a separate test project first.
+1. **Make a backup** with `bash supabase/backup.sh`. It only reads the live database, asks for the password without showing it, and puts the file in `~/miniblogs-backup`. Then try the steps on a copy first.
 2. In a terminal in this folder's parent: `npx supabase login`, then look at what would happen: `npx supabase db push --remote=<project-ref> --dry-run`. It should list exactly the files in `migrations/`. Run it again without `--dry-run` to apply them.
 3. Dashboard, Data API settings, **Exposed schemas**: add `blog`. Do **not** add `blog_private`.
 4. Dashboard, Authentication, **Multi-Factor**: set **TOTP (App Authenticator)** to **Enabled** and save. This is for the whole project, so for every account, not only yours. It is on only until the end of step 5.

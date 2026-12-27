@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlainPage } from "@/components/plain-page";
+import { CONTACT } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -156,7 +157,12 @@ export default function PrivacyPage() {
         </li>
         <li>If a backup was made before, your data is still in that backup.</li>
       </ul>
-      {/* OWNER: a way to reach you with questions about privacy goes here. */}
+
+      <h2>Questions</h2>
+      <p>
+        Write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>. If it is about your account, write from the
+        email address of that account, so that we know it is you.
+      </p>
     </PlainPage>
   );
 }
