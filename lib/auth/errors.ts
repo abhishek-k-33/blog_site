@@ -1,5 +1,6 @@
 /** Turns answers from Supabase Auth into plain messages that reveal nothing about other accounts. */
 
+import { CONTACT } from "../contact";
 import { RESERVED_MESSAGE } from "./inputs";
 
 type AuthProblem = { code?: string; status?: number; name?: string };
@@ -11,8 +12,7 @@ export const UNREACHABLE = "We could not reach the sign-in service. Try again in
  * This account has a second sign-in step, but only the admin's pages can ask for one. Somebody
  * else can have added it: Supabase takes a phone from whoever holds an open login.
  */
-export const SECOND_STEP =
-  "Nothing was changed. This account has an extra sign-in step that this site does not use. If you did not add it, somebody else may have been in your account. Tell the owner of the site, who can remove it.";
+export const SECOND_STEP = `Nothing was changed. This account has an extra sign-in step that this site does not use. If you did not add it, somebody else may have been in your account. Write to ${CONTACT} from the email address of this account, and we can remove it.`;
 
 export type SignInProblem = "wrong" | "unconfirmed" | "too-many" | "unreachable";
 

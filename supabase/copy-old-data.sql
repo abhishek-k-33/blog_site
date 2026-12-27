@@ -56,6 +56,50 @@ create function pg_temp.old_name(t text) returns text language sql immutable as 
   from (select btrim(left(btrim(regexp_replace(pg_temp.plain(t), '[[:cntrl:]]+', ' ', 'g')), 200)) as n) s
 $$;
 
+-- The old site could also keep follows, bookmarks and responses as JSON in rows of `posts`
+-- (__SYSTEM_FOLLOWS__ and so on), next to or instead of the real tables. Both are read.
+-- A row that is not a JSON list stops everything: better no copy than one with a hole.
+create function pg_temp.system_rows(t text) returns setof jsonb language sql stable as $$
+  select e from public.posts p, jsonb_array_elements(p.content::jsonb) e where p.title = t and btrim(p.content) <> ''
+$$;
+create function pg_temp.to_time(t text) returns timestamptz language plpgsql stable as $$
+begin
+  return coalesce(t::timestamptz, now());
+exception when others then
+  return now();
+end;
+$$;
+
+create temp table all_follows on commit drop as
+select follower_id::text, following_id::text, created_at from public.follows
+union all
+select e ->> 'followerId', e ->> 'followingId', pg_temp.to_time(e ->> 'createdAt')
+from pg_temp.system_rows('__SYSTEM_FOLLOWS__') e;
+
+create temp table all_bookmarks on commit drop as
+select user_id::text, post_id, created_at from public.bookmarks
+union all
+select e ->> 'userId', pg_temp.to_uuid(e ->> 'postId'), pg_temp.to_time(e ->> 'createdAt')
+from pg_temp.system_rows('__SYSTEM_BOOKMARKS__') e;
+
+create temp table all_responses on commit drop as
+select id, post_id, parent_id, author_id::text, author_name, content, quoted_text, is_hidden, claps, created_at, updated_at
+from public.responses;
+insert into all_responses
+select distinct on (id) id, post_id, parent_id, author_id, author_name, content, quoted_text, is_hidden, claps, created_at, created_at
+from (
+  -- An id that is no uuid gets one that is the same in every run.
+  select coalesce(pg_temp.to_uuid(e ->> 'id'), md5('response:' || (e ->> 'id'))::uuid) as id,
+         pg_temp.to_uuid(e ->> 'postId') as post_id,
+         coalesce(pg_temp.to_uuid(e ->> 'parentId'), md5('response:' || nullif(e ->> 'parentId', ''))::uuid) as parent_id,
+         e ->> 'authorId' as author_id, e ->> 'authorName' as author_name, e ->> 'content' as content,
+         e ->> 'quotedText' as quoted_text, coalesce(e ->> 'isHidden', 'false') = 'true' as is_hidden,
+         case when e ->> 'claps' ~ '^[0-9]{1,6}$' then (e ->> 'claps')::integer else 0 end as claps,
+         pg_temp.to_time(e ->> 'createdAt') as created_at
+  from pg_temp.system_rows('__SYSTEM_RESPONSES__') e
+) r
+where id is not null and post_id is not null and not exists (select 1 from public.responses o where o.id = r.id);
+
 -- Profiles: only for existing accounts, and only if not yet changed in v2 -----
 
 do $$
@@ -189,7 +233,7 @@ select 'Post without a known owner', id::text from old_posts where owner_id is n
 with added as (
   insert into blog.follows (follower_id, following_id, created_at)
   select a.id, b.id, min(o.created_at)
-  from public.follows o
+  from all_follows o
   join blog.profiles a on a.id = pg_temp.to_uuid(o.follower_id)
   join blog.profiles b on b.id = pg_temp.to_uuid(o.following_id)
   where a.id <> b.id
@@ -197,28 +241,28 @@ with added as (
   on conflict do nothing returning 1
 )
 insert into copy_report (item, amount, detail)
-select 'Follows added', count(*), 'of ' || (select count(*) from public.follows) || ' old rows' from added;
+select 'Follows added', count(*), 'of ' || (select count(*) from all_follows) || ' old rows' from added;
 
 with added as (
   insert into blog.bookmarks (user_id, post_id, created_at)
   select a.id, p.id, min(o.created_at)
-  from public.bookmarks o
+  from all_bookmarks o
   join blog.profiles a on a.id = pg_temp.to_uuid(o.user_id)
   join blog.posts p on p.id = o.post_id
   group by a.id, p.id
   on conflict do nothing returning 1
 )
 insert into copy_report (item, amount, detail)
-select 'Bookmarks added', count(*), 'of ' || (select count(*) from public.bookmarks) || ' old rows' from added;
+select 'Bookmarks added', count(*), 'of ' || (select count(*) from all_bookmarks) || ' old rows' from added;
 
 -- Responses become comments. Deeper replies move up to the first level. -------
 
 create temp table old_comments on commit drop as
 with recursive tree as (
-  select r.id, r.post_id, r.id as top_id from public.responses r
-  where not exists (select 1 from public.responses p where p.id = r.parent_id and p.post_id = r.post_id)
+  select r.id, r.post_id, r.id as top_id from all_responses r
+  where not exists (select 1 from all_responses p where p.id = r.parent_id and p.post_id = r.post_id)
   union all
-  select r.id, r.post_id, t.top_id from public.responses r
+  select r.id, r.post_id, t.top_id from all_responses r
   join tree t on t.id = r.parent_id and t.post_id = r.post_id
 )
 select r.id, r.post_id, nullif(t.top_id, r.id) as parent_id, u.id as author_id,
@@ -227,7 +271,7 @@ select r.id, r.post_id, nullif(t.top_id, r.id) as parent_id, u.id as author_id,
        pg_temp.plain(r.content) as body,
        coalesce(r.is_hidden, false) or p.comments_hidden as hidden,
        r.created_at, r.updated_at
-from public.responses r
+from all_responses r
 join old_posts p on p.id = r.post_id
 left join tree t on t.id = r.id
 left join auth.users u on u.id = pg_temp.to_uuid(r.author_id);
@@ -248,12 +292,12 @@ where o.parent_id is not null and o.body ~ '\S'
 on conflict (id) do nothing;
 
 insert into copy_report (item, amount, detail)
-select 'Responses now in v2', count(*), 'of ' || (select count(*) from public.responses) || ' old rows'
+select 'Responses now in v2', count(*), 'of ' || (select count(*) from all_responses) || ' old rows'
 from blog.comments c join old_comments o using (id);
 insert into copy_report (item, detail)
 select 'Response without a known author', id::text from old_comments where author_id is null;
 insert into copy_report (item, amount)
-select 'Old claps on responses, not copied', coalesce(sum(claps), 0) from public.responses;
+select 'Old claps on responses, not copied', coalesce(sum(claps), 0) from all_responses;
 
 commit;
 

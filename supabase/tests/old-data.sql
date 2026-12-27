@@ -46,3 +46,10 @@ insert into public.post_settings (post_id, discussion_closed, responses_hidden) 
   ('c0000000-0000-4000-8000-000000000002', false, true);
 insert into public.post_views (post_id, reader_id) values
   ('c0000000-0000-4000-8000-000000000001', 'one@example.test');
+
+-- What the old site kept in rows of `posts`: one that is also in the table, one that is only
+-- here, and one of nobody we know.
+insert into public.posts (id, title, content, excerpt, author, created_at) values
+  ('c0000000-0000-4000-8000-0000000000f3', '__SYSTEM_FOLLOWS__', '[{"followerId":"a0000000-0000-4000-8000-000000000002","followingId":"a0000000-0000-4000-8000-000000000001","createdAt":"2026-01-02T03:04:05.000Z"},{"followerId":"guest","followingId":"a0000000-0000-4000-8000-000000000001","createdAt":"x"}]', '', '__SYSTEM__', now()),
+  ('c0000000-0000-4000-8000-0000000000f4', '__SYSTEM_BOOKMARKS__', '[{"userId":"a0000000-0000-4000-8000-000000000002","postId":"c0000000-0000-4000-8000-000000000001","createdAt":"2026-01-02T03:04:05.000Z"},{"userId":"a0000000-0000-4000-8000-000000000002","postId":"gone"}]', '', '__SYSTEM__', now()),
+  ('c0000000-0000-4000-8000-0000000000f5', '__SYSTEM_RESPONSES__', '[{"id":"e0000000-0000-4000-8000-0000000000aa","postId":"c0000000-0000-4000-8000-000000000001","authorId":"a0000000-0000-4000-8000-000000000002","authorName":"Two","content":"Only in the system row","createdAt":"2026-01-02T03:04:05.000Z"},{"id":"old-7","parentId":"e0000000-0000-4000-8000-0000000000aa","postId":"c0000000-0000-4000-8000-000000000001","authorName":"Guest","content":"Its reply"},{"id":"e0000000-0000-4000-8000-000000000001","postId":"c0000000-0000-4000-8000-000000000001","content":"Not this text: the table has it"}]', '', '__SYSTEM__', now());
