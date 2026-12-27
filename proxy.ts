@@ -15,7 +15,10 @@ export async function proxy(request: NextRequest) {
 
   // When Supabase does not know our callback address it sends people to the home page
   // instead, with the login code still attached. Pass it on, so the link works anyway.
-  if (pathname === "/" && ["code", "token_hash", "error_code"].some((key) => searchParams.has(key))) {
+  if (
+    pathname === "/" &&
+    ["code", "token_hash", "error_code", "message"].some((key) => searchParams.has(key))
+  ) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/callback";
     return NextResponse.redirect(url, 303);

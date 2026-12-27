@@ -14,10 +14,11 @@ Nothing here has been run on the live project yet.
 | `migrations/..._blog_functions.sql` | Sign-up, claps, views, search, tags |
 | `migrations/..._blog_policies.sql` | Who may read and write which rows |
 | `migrations/..._blog_admin.sql` | Admin actions, and who may call which function |
-| `migrations/..._blog_keep_old_posts.sql` | Old posts stay when a linked account is deleted |
+| `migrations/..._blog_keep_old_posts.sql` | Posts with an old author's name (`legacy_author_name`) stay when a linked account is deleted |
 | `migrations/..._blog_post_preview.sql` | A plain-text preview and the length of each post, for the cards |
 | `migrations/..._blog_writing.sql` | Saving, publishing, unfinished changes, and the folder for pictures |
 | `migrations/..._blog_reactions.sql` | Claps and comments that are sent again count once; speed limits for comments and reports |
+| `migrations/..._blog_account.sql` | Saving the profile, and which pictures go when an account is deleted |
 | `copy-old-data.sql` | **Draft, do not run yet.** Copies old posts into `blog` at launch (M9) |
 | `tests/` | The tests, invented data, and a small stand-in for Supabase (test only) |
 
@@ -73,6 +74,28 @@ Only the owner does this, and only when we get there.
    Never put the real id in this repository.
 6. Dashboard, Storage: check that the bucket `post-pictures` is there, is public, has a limit of 4 MB and allows only JPEG, PNG, WebP and GIF. The migration makes it. Then write a test draft, add a picture and delete the draft: the picture must be gone from the bucket too.
 7. Check that signing up on the old site still works.
+8. **Before you switch on deleting accounts**, look at what hangs on the login table in the live database. This only reads:
+
+       select conrelid::regclass as "table", conname as "rule",
+              case confdeltype when 'c' then 'CASCADE: rows are deleted too'
+                               when 'n' then 'SET NULL: rows stay'
+                               when 'd' then 'SET DEFAULT: rows stay'
+                               else 'blocks the deletion' end as "when an account is deleted"
+       from pg_constraint
+       where contype = 'f' and confrelid = 'auth.users'::regclass
+       order by 3, 1;
+
+       select tgname as "trigger", tgfoid::regprocedure as "function"
+       from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal;
+
+   Expected in the first list: tables that start with `auth.`, and `blog.profiles`. If a table in `public` is there with CASCADE, **stop**: deleting an account would delete old data. If one is there with "blocks the deletion", nothing is lost, but people of the old site cannot delete their account. The schema file in this repository has neither, but the live database may be different. The second list should have only `blog_check_signups_open` and `blog_on_auth_user_created`; read what any other one does.
+9. Dashboard, Authentication, check three switches. The tests run with the same settings.
+   - Sign In / Providers, Email, **Require current password when updating**: on. The site asks for the current password itself, but somebody with a stolen login could go around the site. This does not stop "Forgot password": a login from such a link is let through.
+   - Sign In / Providers, Email, **Secure email change**: on. Then a new address needs a link from the old mailbox too, so a stolen login alone cannot take the account.
+   - Sign In / Providers, **Allow manual linking**: off. The site does not use it, and with it a stolen login could add another Google account to somebody's account, and get in with that from then on.
+10. In Vercel, Settings, Functions, check that **Fluid compute** is on. Settings may run for up to 300 seconds, the most on the free plan, and that needs it.
+11. In Vercel, Settings, Environment Variables, add `SUPABASE_SERVICE_ROLE_KEY` with the secret key, marked as sensitive. **Do this only after the backup of step 1 and the checks of steps 8 and 9.** Until then the site works and says that deleting is not possible right now. Then make a test account with a post and a picture, delete it in Settings, and check that the login and the picture are gone.
+12. Decide when the old tables in `public` can go. Until then they still hold the old posts, profiles, responses and email addresses of people who deleted their account here, and the privacy page says so. When they are removed, update the privacy page (`app/(site)/privacy/page.tsx`).
 
 ### If something goes wrong
 
@@ -83,11 +106,24 @@ If sign-ups fail, remove the two trigger functions; the triggers go with them. T
 
 After that `blog` and `blog_private` can stay where they are. Dropping them deletes everything written in v2, so do that only on purpose and after a backup.
 
+### Pictures that stayed behind
+
+When an account is deleted but the storage did not answer at the end, the person is told, and the server log has a line with `the account is gone but pictures are left`. This finds such files at any time. It only reads:
+
+    select o.name, o.owner_id, o.created_at
+    from (select distinct owner_id from storage.objects
+          where bucket_id = 'post-pictures' and owner_id is not null) f
+    cross join lateral blog_private.pictures_to_remove(f.owner_id::uuid) as left_over(file)
+    join storage.objects o on o.bucket_id = 'post-pictures' and o.name = left_over.file
+    where not exists (select 1 from auth.users u where u.id::text = f.owner_id);
+
+Pictures that old posts need are not in the list. Remove the files in Dashboard, Storage, not with SQL.
+
 ## The copy script
 
 `copy-old-data.sql` stops with an error unless you confirm it first; the top of the file says how. It only reads the old tables, and either copies everything or nothing. It keeps post ids, so old links work.
 
-- An owner is linked only when the old post has the id of an existing account. The other posts are listed at the end; the admin can link them later. If a linked account is deleted, the old post stays, without an owner.
+- An owner is linked only when the old post has the id of an existing account. The other posts are listed at the end; the admin can link them later. If an account is deleted, the posts that the admin linked later stay, without an owner, because they keep the old author's name. Posts that were linked by the copy itself have no such name, and are deleted with the account.
 - Emails and phone numbers are not copied. The old site sometimes hid the author's email inside a post; that is removed from the copy.
 - Not copied: claps on responses, view details (only the total), profile cover, location and links, and profile pictures stored as raw data.
 - The old site could also keep follows, bookmarks, responses and profiles inside `__SYSTEM_` rows of `posts`. Those rows are skipped. Before launch, check whether they hold anything the real tables do not.

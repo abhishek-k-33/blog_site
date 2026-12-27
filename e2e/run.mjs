@@ -92,18 +92,17 @@ if (!keep) {
 
 await startStack();
 loadSample();
-await startSite({
-  SUPABASE_URL: GATEWAY_URL,
-  SUPABASE_ANON_KEY: KEYS.anon,
-  // Not used by the site. It is here so a test can prove that it never shows up in a page.
-  SUPABASE_SERVICE_ROLE_KEY: KEYS.service,
-  SITE_URL: APP_URL,
-});
+const settings = { SUPABASE_URL: GATEWAY_URL, SUPABASE_ANON_KEY: KEYS.anon, SITE_URL: APP_URL };
+await startSite({ ...settings, SUPABASE_SERVICE_ROLE_KEY: KEYS.service });
 if (keep) {
   console.log(`Sign in with ${SAMPLE_LOGIN.email} and the password ${SAMPLE_LOGIN.password}`);
   console.log(`Running at ${APP_URL}. Emails: ${GATEWAY_URL}/mails. Ctrl+C stops everything.`);
   await new Promise(() => {});
 }
 failed += await tests("site");
+// The public key in the wrong place must count as "missing", like no key at all.
+await stopSite();
+await startSite({ ...settings, SUPABASE_SERVICE_ROLE_KEY: KEYS.anon });
+failed += await tests("no-secret-key");
 console.log(failed === 0 ? "\nPASS: all end-to-end tests passed." : "\nFAIL: see the failed tests above.");
 process.exit(failed === 0 ? 0 : 1);

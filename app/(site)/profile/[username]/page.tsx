@@ -88,6 +88,11 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             path={path}
           />
         )}
+        {own && (
+          <Link className="btn" href="/settings">
+            Edit profile
+          </Link>
+        )}
         {!viewer && (
           <Link className="btn" href={signInPath(path)}>
             Follow<span className="sr-only"> {person.name}</span>

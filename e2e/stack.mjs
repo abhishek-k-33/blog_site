@@ -33,7 +33,7 @@ const token = (role) => {
   const body = `${b64('{"alg":"HS256","typ":"JWT"}')}.${b64(JSON.stringify({ role, exp: 4102444800 }))}`;
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
 };
-/** Made up for this run. The public one is needed; the secret one only proves it never leaks. */
+/** Made up for this run. The public one is needed; the secret one deletes accounts. */
 export const KEYS = { anon: token("anon"), service: token("service_role") };
 
 function run(args, input) {
@@ -138,8 +138,29 @@ const mailbox = net.createServer((socket) => {
 
 // ---- one address for login, data and pictures, as on Supabase -------------------
 
+/** What a test wants to go wrong: { method, path (a pattern), skip (this many go well first), status }. */
+let trouble = null;
+
 const gateway = http.createServer((req, res) => {
   if (req.url === "/mails") return res.end(JSON.stringify(mails));
+  if (req.url === "/trouble") {
+    let body = "";
+    req.on("data", (part) => (body += part));
+    req.on("end", () => {
+      trouble = body ? JSON.parse(body) : null;
+      res.end();
+    });
+    return;
+  }
+  if (trouble && req.method === trouble.method && new RegExp(trouble.path).test(req.url)) {
+    if (trouble.skip > 0) trouble.skip--;
+    else {
+      req.resume();
+      return res
+        .writeHead(trouble.status ?? 500, { "Content-Type": "application/json" })
+        .end('{"message":"broken on purpose","error":"broken on purpose"}');
+    }
+  }
   const [, prefix, rest] = /^\/(auth|rest|storage)\/v1(\/.*)$/.exec(req.url) ?? [];
   if (!prefix) return res.writeHead(404).end();
   const upstream = http.request(
@@ -197,7 +218,12 @@ export async function startStack() {
     GOTRUE_MAILER_AUTOCONFIRM: false,
     GOTRUE_MAILER_URLPATHS_CONFIRMATION: "/auth/v1/verify",
     GOTRUE_MAILER_URLPATHS_RECOVERY: "/auth/v1/verify",
+    GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: "/auth/v1/verify",
     GOTRUE_PASSWORD_MIN_LENGTH: 8,
+    // As in the launch steps of supabase/README.md.
+    GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD: true,
+    GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: true,
+    GOTRUE_SECURITY_MANUAL_LINKING_ENABLED: false,
     GOTRUE_SMTP_HOST: "127.0.0.1",
     GOTRUE_SMTP_PORT: PORT.smtp,
     GOTRUE_SMTP_ADMIN_EMAIL: "no-reply@example.com",
@@ -248,6 +274,7 @@ export async function startStack() {
     PGRST_DB_SCHEMAS: "public,blog",
     PGRST_DB_ANON_ROLE: "anon",
     PGRST_DB_POOL: 5,
+    PGRST_DB_MAX_ROWS: 1000, // as on Supabase
     PGRST_JWT_SECRET: secret,
   });
   await until("The data API", answers(`http://127.0.0.1:${PORT.rest}/`));

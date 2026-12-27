@@ -53,6 +53,19 @@ export const nameInput = z.object({
     .refine((name) => !/\S@\S/.test(name), "Do not use your email address. Everyone can see this name."),
 });
 
+export const BIO_MAX = 500;
+export const profileInput = nameInput.extend({
+  bio: z
+    .string()
+    // Browsers send line ends in a form as two signs. NUL is the one sign Postgres cannot keep.
+    .transform((text) => text.replace(/\r\n?/g, "\n").replaceAll("\0", "").trim())
+    .refine((text) => [...text].length <= BIO_MAX, `Use at most ${BIO_MAX} characters.`),
+});
+
+const currentPassword = z.string().min(1, "Write your password.");
+export const changeEmailInput = z.object({ newEmail: email, emailPassword: currentPassword });
+export const changePasswordInput = z.object({ currentPassword, newPassword });
+
 /** A username the database made up, so nobody has picked one yet. */
 export const isRandomUsername = (username: string) => /^user_[0-9a-f]{12}$/.test(username);
 

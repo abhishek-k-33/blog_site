@@ -1,22 +1,12 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
 import { useState } from "react";
 import { signOut } from "@/app/(site)/me/actions";
 import { countNotes } from "@/lib/reactions/notes";
+import { isRedirect } from "@/lib/is-redirect";
 import { copiesOf, forgetAccount, type Copy } from "@/lib/writing/copies";
 import { AskBox } from "./ask-box";
 import { Message } from "./message";
-
-/** The action ends with a redirect, which arrives here as an error that Next.js knows. */
-function isRedirect(error: unknown) {
-  try {
-    unstable_rethrow(error);
-    return false;
-  } catch {
-    return true;
-  }
-}
 
 /** Null when it worked. Only then the safety copies of this account leave the browser. */
 async function leave(userId: string): Promise<string | null> {

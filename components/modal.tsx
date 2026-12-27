@@ -25,6 +25,8 @@ export function Modal(props: Props) {
     const before = document.activeElement;
     dialog.showModal();
     first.current?.focus();
+    // A long box starts at its first words, also when the button is far below.
+    dialog.scrollTop = 0;
     return () => {
       dialog.close();
       const back = before instanceof HTMLElement && before.isConnected && before !== document.body;

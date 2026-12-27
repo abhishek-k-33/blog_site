@@ -12,7 +12,7 @@ import type { Problem } from "./autosave";
  */
 
 /** Browsers always send Origin with a POST, and no page can change it. */
-const fromOurPage = async (request: Request) => request.headers.get("origin") === (await siteOrigin());
+export const fromOurPage = async (request: Request) => request.headers.get("origin") === (await siteOrigin());
 
 /** Reads at most `limit` bytes. Null when there are more, whatever Content-Length says. */
 export async function readBytes(request: Request, limit: number): Promise<Uint8Array | null> {

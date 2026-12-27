@@ -16,10 +16,19 @@ export async function generateMetadata({ searchParams }: PageProps<"/">): Promis
   return older ? { title: "Older posts", robots: { index: false } } : { alternates: { canonical: "/" } };
 }
 
+/** What just happened, from the address. */
+const NEWS: Record<string, string> = {
+  password: "Your new password is saved. You are signed out everywhere else.",
+  "account-deleted": "Your account is deleted. Thank you for writing here.",
+  "account-deleted-pictures":
+    "Your account and your texts are deleted, but some of your picture files could not be removed. It is noted in the site's log, so they can be removed by hand.",
+};
+
 /** Home: the greeting for visitors, then all posts, newest first. */
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const [viewer, query] = [await getViewer(), await searchParams];
   const problem = linkProblemText(query.problem);
+  const news = typeof query.news === "string" && Object.hasOwn(NEWS, query.news) ? NEWS[query.news] : null;
   const before = cursorParam(query.before);
 
   return (
@@ -39,13 +48,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <Mero pose="sit" />
         </section>
       )}
-      {(problem || query.news === "password") && (
+      {(problem || news) && (
         <div className="mt-8">
-          {problem ? (
-            <Message tone="error">{problem}</Message>
-          ) : (
-            <Message>Your new password is saved. You are signed out everywhere else.</Message>
-          )}
+          {problem ? <Message tone="error">{problem}</Message> : <Message>{news}</Message>}
         </div>
       )}
       <h2 className="sr-only">Posts</h2>

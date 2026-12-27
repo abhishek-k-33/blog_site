@@ -34,7 +34,7 @@ export function newClient(
  * answers a repeated request on the same page from memory, so a profile that was just
  * made would still look missing.
  */
-const fetchOnce: typeof fetch = (input, init) =>
+export const fetchOnce: typeof fetch = (input, init) =>
   fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? AbortSignal.timeout(10_000) });
 
 export const isSessionCookie = (name: string) =>
@@ -69,6 +69,44 @@ export async function supabaseForRequest({ keepProof = false }: Options = {}) {
     },
   });
 }
+
+/**
+ * Like supabaseForRequest, but a new session waits until accept() is called. Until then
+ * the browser keeps the session it had.
+ *
+ * acceptRenewal() is for after updateUser(): that stores the session once more only when it
+ * worked, so a new session cookie would tell the outcome. It leaves that last one out, and
+ * still keeps a login that was renewed on the way: its old refresh token is used up.
+ */
+export async function supabaseOnHold({ keepProof = false }: Options = {}) {
+  const jar = await cookies();
+  const config = supabaseConfig();
+  if (!config) return null;
+  const waiting: Parameters<SetAllCookies>[0][] = [];
+  const supabase = newClient(config, (await siteOrigin()).startsWith("https:"), {
+    getAll: () => jar.getAll(),
+    setAll: (list) => {
+      const session = list.filter(({ name }) => isSessionCookie(name));
+      if (session.length > 0) waiting.push(session);
+      for (const { name, value, options } of list) {
+        if (isSessionCookie(name) || (keepProof && value === "")) continue;
+        jar.set(name, value, options);
+      }
+    },
+  });
+  const write = (lists: typeof waiting) =>
+    lists.flat().forEach(({ name, value, options }) => jar.set(name, value, options));
+  const accept = () => write(waiting);
+  const acceptRenewal = (updated: boolean) => write(updated ? waiting.slice(0, -1) : waiting);
+  return { supabase, accept, acceptRenewal };
+}
+
+/** Takes the session out of this browser, whatever Supabase says. */
+export async function forgetSession() {
+  const jar = await cookies();
+  for (const { name } of jar.getAll()) if (isSessionCookie(name)) jar.delete(name);
+}
+
 export type Client = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
 
 /**

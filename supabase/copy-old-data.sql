@@ -12,8 +12,10 @@
 --
 -- Safe to run twice: rows that are already there are left alone. But a post
 -- that somebody deleted in v2 would come back, and an old post edited on the
--- old site after the first run is not updated. So do the real run once, just
--- before launch.
+-- old site after the first run is not updated. The same goes for people who
+-- deleted their account in v2: their old posts and responses are still in
+-- `public`, so a second run would publish them again, now with only a name.
+-- So do the real run once, just before launch.
 --
 -- An owner is linked only when the old author_id is the id of an existing
 -- account. Never by name, username or email. The last result lists the rest.

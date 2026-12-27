@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { isSecretKey } from "./secret-key";
+import { isSecretKey, isServiceKey } from "./secret-key";
 
 /**
  * The only place that reads the Supabase settings. Server only: nothing here is
@@ -43,4 +43,10 @@ export function supabaseConfig(): SupabaseConfig | null {
     if (!current.ok) console.error(`miniblogs: sign-in is off. ${current.problems.join(" ")}`);
   }
   return current.ok ? current.config : null;
+}
+
+/** The secret key from the settings, or null when it is missing or is not a secret key. */
+export function readServiceKey(env: Record<string, string | undefined>): string | null {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY?.replace(/\s/g, "") ?? "";
+  return isServiceKey(key) ? key : null;
 }

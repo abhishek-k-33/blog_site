@@ -16,6 +16,7 @@ test("the site still opens, and says that sign-in is off", async ({ page }) => {
 test("pages for signed-in people lead to sign-in", async ({ page }) => {
   for (const address of [
     "/me",
+    "/settings",
     "/write",
     "/choose-name",
     "/new-password",
@@ -24,5 +25,17 @@ test("pages for signed-in people lead to sign-in", async ({ page }) => {
   ]) {
     await page.goto(address);
     await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  }
+});
+
+test("the pages about the site need no settings", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByRole("navigation", { name: "About this site" });
+  for (const [link, title] of [
+    ["About", "About miniblogs"],
+    ["Privacy", "Privacy"],
+  ]) {
+    await footer.getByRole("link", { name: link }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   }
 });

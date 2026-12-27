@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { isRandomUsername, nameInput, readForm, signInInput, signUpInput } from "./inputs";
+import {
+  changeEmailInput,
+  changePasswordInput,
+  isRandomUsername,
+  nameInput,
+  profileInput,
+  readForm,
+  signInInput,
+  signUpInput,
+} from "./inputs";
 
 const form = (values: Record<string, string>) => {
   const data = new FormData();
@@ -50,5 +59,29 @@ describe("name input", () => {
   it("knows the usernames the database makes up", () => {
     expect(isRandomUsername("user_0123456789ab")).toBe(true);
     expect(isRandomUsername("user_friendly")).toBe(false);
+  });
+});
+
+describe("settings input", () => {
+  const bio = (text: string) =>
+    readForm(profileInput, form({ username: "moth", displayName: "Moth", bio: text }));
+  it("counts what people see in About you, as the database does", () => {
+    expect(bio("\u{1F431}".repeat(500)).ok).toBe(true);
+    expect(errors(bio("a".repeat(501)))).toEqual({ bio: "Use at most 500 characters." });
+    // A line end arrives as two signs, and counts as one.
+    expect(bio("a\r\n".repeat(249) + "aa").ok).toBe(true);
+  });
+  it("cleans the text", () => {
+    const result = bio(" one\r\ntwo\0 ");
+    expect(result.ok && result.data.bio).toBe("one\ntwo");
+  });
+  it("needs the current password for both changes", () => {
+    const email = readForm(changeEmailInput, form({ newEmail: "a@example.com", emailPassword: "" }));
+    expect(errors(email)).toEqual({ emailPassword: "Write your password." });
+    const password = readForm(changePasswordInput, form({ currentPassword: "", newPassword: "short" }));
+    expect(errors(password)).toEqual({
+      currentPassword: "Write your password.",
+      newPassword: "Use at least 8 characters.",
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 if (!process.env.E2E) throw new Error("Start these tests with: pnpm test:e2e");
@@ -114,4 +115,52 @@ export function addPost(
   sql(`insert into blog.posts (id, owner_id, title, content, status, published_at, imported)
        values ('${id}', '${owner.id}', ${quoted(name)}, ${quoted(content)}, '${status}', now(), ${imported})`);
   return id;
+}
+
+/**
+ * Lets the page go to Google as far as possible here. The login server really answers, and
+ * its answer (the address at Google) is kept. Then the page gets a small page instead of a
+ * trip to a site that cannot be reached, whose error page would arrive at any moment and
+ * interrupt the next step. Call before the button is pressed.
+ */
+export async function stopAtGoogle(page: Page) {
+  const trip: { start?: URL; google?: URL } = {};
+  await page.route("**/auth/v1/authorize?*", async (route) => {
+    const answer = await route.fetch({ maxRedirects: 0 });
+    trip.start = new URL(route.request().url());
+    trip.google = new URL(answer.headers().location);
+    await route.fulfill({ contentType: "text/html", body: "<title>Google</title>" });
+  });
+  return {
+    /** Both addresses, once the browser stands still. */
+    async arrived() {
+      await expect(page).toHaveTitle("Google");
+      return trip as Required<typeof trip>;
+    },
+  };
+}
+
+/**
+ * axe cannot see paper drawn with border-image: it compares text on amber paper with the
+ * desk behind it. For those texts we check the ink colour instead (10.5 to 1 on amber,
+ * DESIGN.md part 2). Every other rule, and contrast everywhere else, is left to axe.
+ */
+export async function axeProblems(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const found: string[] = [];
+  for (const { id, nodes } of violations) {
+    for (const { target, html } of nodes) {
+      const inkOnAmber =
+        id === "color-contrast" &&
+        (await page.locator(String(target[0])).evaluate((el) => {
+          const paper = el.closest(".btn, .sheet");
+          return (
+            Boolean(paper?.matches(".btn-strong, .sheet-amber")) &&
+            getComputedStyle(el).color === "rgb(30, 24, 19)"
+          );
+        }));
+      if (!inkOnAmber) found.push(`${id}: ${html}`);
+    }
+  }
+  return found;
 }

@@ -20,7 +20,7 @@ type Props = {
   children: (viewer: Viewer) => Promise<React.ReactNode>;
 };
 
-/** The top of your own page, with a tab for each list. "Edit profile" comes in M7. */
+/** The top of your own page, with a tab for each list. */
 export async function YourPage({ current, news, children }: Props) {
   const viewer = await getViewer();
   if (!viewer) redirect(`/login?next=${current}`);
@@ -44,6 +44,9 @@ export async function YourPage({ current, news, children }: Props) {
             Choose your name
           </Link>
         )}
+        <Link className="btn" href="/settings">
+          Edit profile
+        </Link>
         <SignOut key={viewer.id} userId={viewer.id} />
       </Person>
       {!person && (

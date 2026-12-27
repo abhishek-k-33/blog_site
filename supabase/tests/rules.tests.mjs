@@ -164,13 +164,13 @@ check("SECURITY DEFINER functions: exact list each client role may call", async 
         where n.nspname in ('blog', 'blog_private') and p.prosecdef and has_function_privilege('${role}', p.oid, 'execute')
         order by 1`)).rows.flat();
     assert.deepEqual(await callable("anon"), ["post_counts", "search_posts"]);
-    assert.deepEqual(await callable("service_role"), []);
+    assert.deepEqual(await callable("service_role"), ["account_pictures"]);
     assert.deepEqual(await callable("authenticated"), [
-        "add_claps", "admin_delete_post", "admin_hide_comment", "admin_hide_post", "admin_link_post_owner",
+        "account_summary", "add_claps", "admin_delete_post", "admin_hide_comment", "admin_hide_post", "admin_link_post_owner",
         "admin_merge_tags", "admin_pause_user", "admin_rename_tag", "admin_resolve_report", "admin_restore_comment",
         "admin_restore_post", "admin_set_featured", "admin_unpause_user", "admin_update_settings",
         "can_add_picture", "can_comment_on", "can_react_to_post", "can_write", "discard_edits", "ensure_my_profile",
-        "is_admin", "post_counts", "publish_post", "save_post", "search_posts", "set_comment_hidden", "set_post_tags"]);
+        "has_password", "is_admin", "post_counts", "publish_post", "save_post", "search_posts", "set_comment_hidden", "set_post_tags"]);
 });
 check("table rights: exact list per client role", async () => {
     const r = await sys(`select grantee, privilege_type, string_agg(table_name, ' ' order by table_name)
@@ -905,4 +905,160 @@ check("pictures: only on your own posts, with a proper name, and not too many", 
 
     await allowed(ann, `delete from blog.posts where id = '${DRAFT}'`, 1);
     await allowed(ann, `delete from storage.objects where name like '${DRAFT}/%'`, 1);
+});
+
+// Settings and deleting an account ----------------------------------------------------------------
+
+const saveProfile = (username, name, bio) => `select blog.save_profile('${username}', '${name}', '${bio}')`;
+const profileOf = async (who) => (await sys(`select username, display_name, bio from blog.profiles
+    join blog.profile_details using (id) where id = '${who.id}'`)).rows[0];
+
+check("saving a profile: your own only, and all or nothing", async () => {
+    await allowed(ann, saveProfile("Ann_2", "Ann Two", "soup"));
+    assert.deepEqual(await profileOf(ann), ["Ann_2", "Ann Two", "soup"]);
+    assert.deepEqual(await profileOf(bob), ["bob", "bob", ""]);
+    await refused(ann, saveProfile("BOB", "x", "y"), "23505");
+    await refused(ann, saveProfile("admin", "x", "y"), "23514");
+    await refused(ann, saveProfile("fine_name", "fine", "x".repeat(501)), "23514");
+    assert.deepEqual(await profileOf(ann), ["Ann_2", "Ann Two", "soup"], "a refused bio also undoes the name");
+    await refused("anon", saveProfile("nobody", "x", "y"));
+    await sys(`insert into blog.account_pauses (user_id, reason) values ('${ann.id}', 'x')`);
+    await refused(ann, saveProfile("Ann_3", "x", "y"));
+});
+
+const namesFor = async (who) => (await allowed("service_role",
+    `select * from blog.account_pictures('${who.id}')`)).rows.flat();
+
+check("only the secret key may ask for somebody's pictures", async () => {
+    await sys(picture(PUBLIC));
+    assert.deepEqual(await namesFor(ann), [`${PUBLIC}/${file(1)}`]);
+    for (const who of ["anon", ann, bob, owner]) {
+        await refused(who, `select * from blog.account_pictures('${ann.id}')`);
+        await refused(who, `select * from blog_private.pictures_to_remove('${ann.id}')`);
+    }
+    await refused("anon", "select * from blog.my_pictures()");
+    await refused("anon", "select * from blog.account_summary()");
+    assert.deepEqual((await allowed(bob, "select * from blog.my_pictures()")).rows, []);
+});
+
+check("my_pictures gives every own picture, page by page", async () => {
+    await sys(`insert into storage.objects (bucket_id, name, owner_id)
+        select 'post-pictures', gen_random_uuid() || '/' || gen_random_uuid() || '.webp', '${ann.id}' from generate_series(1, 1201)`);
+    const seen = new Set();
+    let after = "";
+    for (;;) {
+        const { rows } = await allowed(ann, `select * from blog.my_pictures('${after}')`);
+        if (rows.length === 0) break;
+        for (const [name] of rows) seen.add(name);
+        after = rows.at(-1)[0];
+    }
+    assert.equal(seen.size, 1201);
+});
+
+const NORMAL = pid(7);
+const oldPostPicturesStay = async () => {
+    await sys(`update blog.posts set owner_id = '${ann.id}',
+        content = '<img src="/pictures/${NORMAL}/${file(2)}">', cover_url = '/pictures/${NORMAL}/${file(3)}'
+        where id = '${LEGACY}'`);
+    await sys(picture(LEGACY, file(1))); // in the old post's own folder, and not in its text
+    for (const n of [2, 3, 4]) await sys(picture(NORMAL, file(n))); // 2 and 3 are shown by the old post
+    await sys(picture(pid(8), file(5))); // of a post that was deleted before
+    await sys(picture(DRAFT, file(6), "post-pictures", bob)); // somebody else's
+    assert.deepEqual(await namesFor(ann), [`${NORMAL}/${file(4)}`, `${pid(8)}/${file(5)}`]);
+};
+check("old posts keep their pictures, all others go, also those of deleted posts", async () => {
+    await oldPostPicturesStay();
+    // The same after the account is gone: that is when the last look happens.
+    await allowed("supabase_auth_admin", `delete from auth.users where id = '${ann.id}'`, 1);
+    assert.deepEqual(await namesFor(ann), [`${NORMAL}/${file(4)}`, `${pid(8)}/${file(5)}`]);
+    assert.equal((await sys(`select count(*) from blog.posts where id = '${LEGACY}'`)).rows[0][0], "1");
+});
+for (const [what, from, to] of [
+    ["the folder of an old post", "p.id::text = split_part(m.name, '/', 1)", "false"],
+    ["pictures an old post shows", "s.id = lower(left(split_part(m.name, '/', 2), 36))", "false"],
+]) {
+    check(`the tests catch: forgetting ${what}`, async () => {
+        const [[source]] = (await sys(`select encode(convert_to(pg_get_functiondef('blog_private.pictures_to_remove(uuid)'::regprocedure), 'UTF8'), 'hex')`)).rows;
+        const definition = Buffer.from(source, "hex").toString();
+        assert.ok(definition.includes(from));
+        await sys(definition.replace(from, to));
+        await assert.rejects(oldPostPicturesStay, { name: "AssertionError" });
+    });
+}
+
+check("a picture stays however an old post writes its address", async () => {
+    const id = file(2).slice(0, 36);
+    const code = (text, how) => [...text].map((sign) => how(sign.charCodeAt(0))).join("");
+    const ways = {
+        plain: `/pictures/${NORMAL}/${id}.webp`,
+        "capital letters": `/pictures/${NORMAL}/${id.toUpperCase()}.webp`,
+        "slashes as &#47;": `&#47;pictures&#47;${NORMAL}&#47;${id}.webp`,
+        backslashes: `\\\\pictures\\\\${NORMAL}\\\\${id}.webp`,
+        "slashes as %2F": `%2Fpictures%2F${NORMAL}%2F${id}.webp`,
+        "no folder and no ending": id,
+        "every sign as a number": code(id, (n) => `&#${n};`),
+        "numbers with zeros": code(id, (n) => `&#00${n};`),
+        "every sign as &#x..;": code(id, (n) => `&#x${n.toString(16)};`),
+        "every sign as &#X..;": code(id, (n) => `&#X${n.toString(16).toUpperCase()};`),
+        "every sign as %..": code(id, (n) => `%${n.toString(16)}`),
+        "made safe twice": id.replaceAll("-", "&amp;#45;"),
+        "numbers without ;": id.replaceAll("-", "&#45"),
+        "a line break in the middle": `${id.slice(0, 11)}\n\t${id.slice(11)}`,
+        "a line break as a number": `${id.slice(0, 11)}&#10;&Tab;${id.slice(11)}`,
+        "after a stored picture": `<img src="data:image/png;base64,${"iVBORw0K".repeat(5000)}"><img src="/pictures/${NORMAL}/${id}.webp">`,
+    };
+    await sys(picture(NORMAL, file(2)));
+    await sys(picture(NORMAL, file(4)));
+    for (const [what, address] of Object.entries(ways)) {
+        for (const [column, other] of [["content", "cover_url"], ["cover_url", "content"]]) {
+            if (column === "cover_url" && address.length > 2000) continue;
+            await sys(`update blog.posts set ${column} = $x$/x/${address}$x$, ${other} = ${other === "content" ? "'<p>x</p>'" : "null"} where id = '${LEGACY}'`);
+            assert.deepEqual(await namesFor(ann), [`${NORMAL}/${file(4)}`], `${what}, in ${column}`);
+        }
+    }
+    // Only old posts count.
+    await sys(`update blog.posts set content = 'x', cover_url = null where id = '${LEGACY}'`);
+    await sys(`update blog.posts set content = '${ways.plain}' where id = '${PUBLIC}'`);
+    assert.equal((await namesFor(ann)).length, 2);
+});
+
+check("a password is seen, also when the list of ways to sign in does not show it", async () => {
+    await sys(`update auth.users set encrypted_password = 'x' where id = '${ann.id}'`);
+    await sys(`update auth.users set encrypted_password = '' where id = '${bob.id}'`);
+    assert.equal(await value(ann, "select blog.has_password()"), "t");
+    assert.equal(await value(bob, "select blog.has_password()"), "f");
+    await sys(`update auth.users set encrypted_password = null where id = '${bob.id}'`);
+    assert.equal(await value(bob, "select blog.has_password()"), "f");
+    await refused("anon", "select blog.has_password()");
+});
+
+check("the summary counts what goes and what stays, for the caller only", async () => {
+    await sys(`update blog.posts set owner_id = '${ann.id}' where id = '${LEGACY}'`);
+    await sys(`insert into blog.comments (id, post_id, author_id, body) values ('${cid(7)}', '${LEGACY}', '${ann.id}', 'mine')`);
+    await sys(`insert into blog.comments (post_id, parent_id, author_id, body) values ('${LEGACY}', '${cid(7)}', '${bob.id}', 'reply')`);
+    await sys(picture(PUBLIC));
+    await sys(`update blog.posts set imported = true where id = '${PUBLIC}'`);
+    const { rows } = await allowed(ann, `select is_owner, posts, moved_posts, drafts, other_comments, old_posts, comments,
+        kept_replies, pictures from blog.account_summary()`);
+    assert.deepEqual(rows, [["f", "2", "1", "1", "3", "1", "2", "1", "1"]]);
+    assert.equal(await value(ownerNoMfa, "select is_owner from blog.account_summary()"), "t", "without two-step login too");
+});
+
+check("a token that outlives its account can change nothing", async () => {
+    await sys(picture(PUBLIC));
+    await allowed("supabase_auth_admin", `delete from auth.users where id = '${ann.id}'`, 1);
+    for (const act of [
+        "insert into blog.posts (title) values ('x')",
+        `insert into blog.comments (post_id, body) values ('${LEGACY}', 'x')`,
+        `insert into blog.bookmarks (post_id) values ('${LEGACY}')`,
+        `insert into blog.follows (following_id) values ('${bob.id}')`,
+        `insert into blog.reports (post_id, reason) values ('${LEGACY}', 'x')`,
+        `select blog.add_claps('${LEGACY}')`,
+        "select blog.ensure_my_profile()",
+        saveProfile("ann", "x", "y"),
+        save(NEW, 0),
+        save(LEGACY, 0),
+        picture(PUBLIC, file(2)),
+    ]) await refused(ann, act);
+    await noEffect(ann, "delete from storage.objects");
 });

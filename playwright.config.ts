@@ -17,6 +17,7 @@ export default defineConfig({
   },
   projects: [
     { name: "no-settings", testMatch: "no-settings.spec.ts" },
-    { name: "site", testIgnore: "no-settings.spec.ts" },
+    { name: "site", testIgnore: "no-*.spec.ts" },
+    { name: "no-secret-key", testMatch: "no-secret-key.spec.ts" },
   ],
 });

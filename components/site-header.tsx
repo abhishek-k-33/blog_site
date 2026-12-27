@@ -50,7 +50,13 @@ export function DoorHeader() {
 export function SiteFooter() {
   return (
     <footer className="bottom">
-      <div className="wrap">miniblogs</div>
+      <div className="wrap bottom-row">
+        <span>miniblogs</span>
+        <nav aria-label="About this site">
+          <Link href="/about">About</Link>
+          <Link href="/privacy">Privacy</Link>
+        </nav>
+      </div>
     </footer>
   );
 }

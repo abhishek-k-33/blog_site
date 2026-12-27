@@ -1,5 +1,7 @@
 /** Turns answers from Supabase Auth into plain messages that reveal nothing about other accounts. */
 
+import { RESERVED_MESSAGE } from "./inputs";
+
 type AuthProblem = { code?: string; status?: number; name?: string };
 
 export const TOO_MANY = "Too many tries. Wait a few minutes, then try again.";
@@ -41,9 +43,14 @@ export function passwordProblem(error: AuthProblem): string | null {
 /** What went wrong with a link, as a short code for the address bar. The page has the words. */
 export const LINK_PROBLEMS = {
   expired: "This link is too old or was used already.",
+  late: "It took a while until this link was opened, so we could not sign you in. If you were confirming or changing your email address, that worked: sign in now. For a new password, ask for a new link.",
   "other-browser":
-    "We could not finish here, because the link was opened in a different browser. If you were confirming your email, that worked: sign in now. For a new password, ask for a new link in this browser.",
+    "We could not finish here, because the link was opened in a different browser, or something newer was started in this one. If you were confirming or changing your email address, that worked: sign in now. For a new password, ask for a new link in this browser.",
   google: "Google sign-in did not finish. Try again, or use your email.",
+  "google-delete":
+    "Google sign-in did not finish, so nothing was deleted. If you came here from a link in an email, that link is too old or was used already.",
+  "other-google":
+    "That was a different Google account, so nothing was deleted: not this account, and not the other one. If that Google account was new here, an empty account may have been made for it. You are still signed in here as before. To delete this account, choose the Google account that belongs to it.",
   closed: "New sign-ups are closed right now. If you already have an account, you can still sign in.",
   unavailable: UNREACHABLE,
 } as const;
@@ -53,6 +60,23 @@ export const linkProblemText = (value: unknown): string | null =>
   typeof value === "string" && Object.hasOwn(LINK_PROBLEMS, value)
     ? LINK_PROBLEMS[value as LinkProblem]
     : null;
+
+/** After the first of two links for a new email address. */
+export const EMAIL_HALF =
+  "That link worked. There is one more: open the link in the email at your other address too. Your address changes after that.";
+
+/** What is wrong with a chosen name, from the database. Null when the problem is something else. */
+export function nameProblem(error: { code?: string; message?: string }, username: string) {
+  if (error.code === "23505") {
+    return { errors: { username: `Someone already has "${username}". Try another.` } };
+  }
+  if (error.code === "23514") {
+    return error.message?.includes("reserved")
+      ? { errors: { username: RESERVED_MESSAGE } }
+      : { message: "This name cannot be used. Try another." };
+  }
+  return null;
+}
 
 /** From the `error_code` / `error` that Supabase adds to the callback address. */
 export function callbackProblem(
