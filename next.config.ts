@@ -17,7 +17,11 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   // Addresses of the old site.
-  redirects: async () => [{ source: "/explore", destination: "/", permanent: true }],
+  redirects: async () => [
+    { source: "/explore", destination: "/", permanent: true },
+    { source: "/new", destination: "/write", permanent: true },
+    { source: "/profile", destination: "/me", permanent: true },
+  ],
   // Puts the title and the preview tags in the head for everybody. Next.js would send them
   // later to browsers and guess who is a link-preview robot.
   htmlLimitedBots: /.*/,

@@ -242,6 +242,13 @@ test("wrong addresses give the normal page not found", async ({ page }) => {
 });
 
 test("old and differently written addresses still work", async ({ page }) => {
+  for (const [old, now] of [
+    ["/new", "/write"],
+    ["/profile", "/me"],
+  ]) {
+    const answer = await page.request.get(old, { maxRedirects: 0 });
+    expect([answer.status(), answer.headers().location]).toEqual([308, now]);
+  }
   await page.goto("/explore");
   await expect(page).toHaveURL("/");
   await page.goto("/profile/a0000000-0000-4000-8000-000000000002");

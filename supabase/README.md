@@ -20,7 +20,7 @@ Nothing here has been run on the live project yet.
 | `migrations/..._blog_reactions.sql` | Claps and comments that are sent again count once; speed limits for comments and reports |
 | `migrations/..._blog_account.sql` | Saving the profile, and which pictures go when an account is deleted |
 | `migrations/..._blog_admin_pages.sql` | What the admin tab reads, and newer versions of some admin actions |
-| `copy-old-data.sql` | **Draft, do not run yet.** Copies old posts into `blog` at launch (M9) |
+| `copy-old-data.sql` | **Only on launch day.** Copies old posts into `blog` at launch (M9) |
 | `backup.sh` | Makes a backup of the live database on your own computer. Only reads |
 | `tests/` | The tests, invented data, and a small stand-in for Supabase (test only) |
 
@@ -114,6 +114,18 @@ Only the owner does this, and only when we get there.
 10. In Vercel, Settings, Functions, check that **Fluid compute** is on. Settings may run for up to 300 seconds, the most on the free plan, and that needs it.
 11. In Vercel, Settings, Environment Variables, add `SUPABASE_SERVICE_ROLE_KEY` with the secret key, marked as sensitive. **Do this only after the backup of step 1 and the checks of steps 8 and 9.** Until then the site works and says that deleting is not possible right now. Then make a test account with a post and a picture, delete it in Settings, and check that the login and the picture are gone. "Delete forever" in the admin tab needs the same key.
 12. Decide when the old tables in `public` can go. Until then they still hold the old posts, profiles, responses and email addresses of people who deleted their account here, and the privacy page says so. When they are removed, update the privacy page (`app/(site)/privacy/page.tsx`).
+
+### Launch day
+
+The live site is what is on `main`. Until step 4 visitors notice nothing.
+
+1. Vercel, Environment Variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are there for **Production**, with the values that Preview uses. A site that is already online keeps the values it was built with, so this changes nothing yet.
+2. A fresh backup: `bash supabase/backup.sh`.
+3. Run `copy-old-data.sql` once, and read its report. Compare the number of posts. Open the posts on the preview.
+4. When the owner says yes: merge `v2` into `main`. Vercel builds it and puts it on the live address.
+5. On the live address: read a post, sign in with an email address and with Google, write a draft with a picture and delete it, open the admin tab.
+
+**Going back:** in Vercel, Deployments, choose the last one of the old site and press Instant Rollback. The old site is back within a minute, with its own tables, which the new site never changes. What people wrote on the new site stays in `blog`, but the old site does not show it.
 
 ### If something goes wrong
 
