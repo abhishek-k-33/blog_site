@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             <Message tone="error">
               {problem}
               {query.problem === "expired" &&
-                " Sign in: if your email is not confirmed yet, you can get a new link."}
+                " Your email may be confirmed already, so just sign in. If it is not, you can get a new link."}
             </Message>
           )}
           {query.news === "email-half" && <Message>{EMAIL_HALF}</Message>}

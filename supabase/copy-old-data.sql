@@ -6,6 +6,7 @@
 --
 -- Copies old posts, profiles, follows, bookmarks and responses from `public`
 -- into `blog`. It only reads `public`. All or nothing: any error undoes it all.
+-- One thing it changes outside `blog`: it takes pictures out of the login data.
 --
 -- To confirm, run this in the same session first:
 --     set miniblogs.copy_confirmed = 'yes';
@@ -156,6 +157,26 @@ from public.profiles where not exists (select 1 from auth.users u where u.id = p
 insert into copy_report (item, amount)
 select 'Old profile pictures stored as raw data, not copied', count(*)
 from public.profiles where data ->> 'avatar' like 'data:%';
+
+-- Login data -----------------------------------------------------------------
+
+-- The old site also saved the profile, with its pictures as raw data, in the login data of the
+-- account. All of that travels in the login cookie, so one picture makes every page fail
+-- ("494 REQUEST_HEADER_TOO_LARGE"). Everything else in the login data stays.
+-- The backup can be the only other place that has the pictures, so make a fresh one just before.
+with cleaned as (
+  update auth.users u
+  set raw_user_meta_data = (
+    select coalesce(jsonb_object_agg(key, value), '{}') from jsonb_each(u.raw_user_meta_data)
+    where value #>> '{}' not like 'data:%' or value = 'null')
+  where jsonb_typeof(u.raw_user_meta_data) = 'object'
+    and exists (select 1 from jsonb_each(u.raw_user_meta_data) where value #>> '{}' like 'data:%')
+  returning 1
+)
+insert into copy_report (item, amount) select 'Accounts with pictures taken out of the login data', count(*) from cleaned;
+insert into copy_report (item, amount, detail)
+select 'STILL TOO MUCH login data: this account cannot use the site', length(raw_user_meta_data::text), id::text
+from auth.users where length(raw_user_meta_data::text) > 4000;
 
 -- Posts ----------------------------------------------------------------------
 

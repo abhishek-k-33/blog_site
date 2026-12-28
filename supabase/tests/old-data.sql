@@ -1,7 +1,7 @@
 -- TEST ONLY. Invented rows for the old tables, including broken ones.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('a0000000-0000-4000-8000-000000000001', 'one@example.test', '{"display_name": "One"}'),
-  ('a0000000-0000-4000-8000-000000000002', 'two@example.test', '{"display_name": "Two", "username": "taken"}'),
+  ('a0000000-0000-4000-8000-000000000002', 'two@example.test', '{"display_name": "Two", "username": "taken", "bio": null, "social": {"x": "y"}, "cover": "data:image/jpeg;base64,AAAA", "avatar": "data:image/png;base64,AAAA"}'),
   ('a0000000-0000-4000-8000-000000000003', 'three@example.test', null);
 
 insert into public.profiles (id, data) values
