@@ -109,6 +109,16 @@ test("what was only in system rows of the old site is copied too, and the real t
     assert.deepEqual(await rows(`select created_at = '2026-01-02T03:04:05Z' from blog.comments where id = '${only}'
         union all select created_at = '2026-01-02T03:04:05Z' from blog.follows where follower_id = '${user(2)}'`), [["t"], ["t"]]);
 });
+test("pictures are taken out of the login data, and nothing else", async () => {
+    const r = await rows("select id, coalesce(raw_user_meta_data::text, '') from auth.users order by id");
+    assert.deepEqual(r.map(([id, data]) => [id, data && JSON.parse(data)]), [
+        [user(1), { display_name: "One" }],
+        [user(2), { display_name: "Two", username: "taken", bio: null, social: { x: "y" } }],
+        [user(3), ""],
+    ]);
+    assert.ok(report.includes("Accounts with pictures taken out of the login data|1|"), report);
+    assert.ok(!report.includes("STILL TOO MUCH"));
+});
 test("a private author's copied post stays private", async () => {
     await db.must("begin");
     const r = await db.as("anon", "select id from blog.posts order by id");
