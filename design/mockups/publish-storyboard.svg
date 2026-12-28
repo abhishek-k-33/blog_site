@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="360" viewBox="0 0 1400 360">
+<rect width="1400" height="360" fill="#DDE6EF"/>
+<g fill="#FCFDFE" stroke="#1E1813" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<!-- 1 sheet -->
+<path d="M50 72Q120 69 212 72Q210 160 211 226L181 256Q110 254 51 256Q48 160 50 72Z"/><path fill="#CBD7E4" d="M211 226Q195 228 184 225Q181 240 181 256Z"/><path d="M74 108h100M74 132h78" fill="none"/>
+<!-- 2 folded corner to corner -->
+<path d="M336 78Q420 76 498 80Q418 160 338 240Q334 160 336 78Z"/><path fill="#CBD7E4" d="M336 78 338 240 392 186Q362 134 336 78Z"/>
+<!-- 3 kite -->
+<path d="M688 66Q738 118 742 164Q716 214 690 254Q658 212 636 162Q646 116 688 66Z"/><path fill="#CBD7E4" d="M688 66Q738 118 742 164Q716 214 690 254Q692 160 688 66Z"/><path d="M636 162Q690 166 742 164" fill="none"/>
+<!-- 4 bird -->
+<path fill="#CBD7E4" d="M960 158Q936 110 944 76Q986 112 1008 160Z"/>
+<path d="M872 128Q910 172 938 196Q984 206 1024 184L1052 134 1078 146 1050 128Q1034 128 1028 142L1004 172Q960 158 938 170Q904 152 872 128Z"/>
+<path d="M938 176Q962 116 1010 72Q1016 130 1000 180Q966 190 938 176Z"/>
+<path fill="#F2C15A" d="M1052 134 1078 146 1050 128Q1040 127 1034 132Z"/>
+<!-- 5 bird leaving -->
+<path fill="none" stroke-dasharray="2 12" stroke-width="4" d="M1140 246Q1196 250 1218 206"/>
+<g transform="translate(1290 128) rotate(-14) scale(.78) translate(-976 -140)">
+<path fill="#CBD7E4" d="M960 176Q930 206 930 244Q978 220 1006 180Z"/>
+<path d="M872 128Q910 172 938 196Q984 206 1024 184L1052 134 1078 146 1050 128Q1034 128 1028 142L1004 172Q960 158 938 170Q904 152 872 128Z"/>
+<path d="M938 176Q950 214 984 250Q1012 216 1004 176Q966 166 938 176Z"/>
+<path fill="#F2C15A" d="M1052 134 1078 146 1050 128Q1040 127 1034 132Z"/></g>
+</g>
+<g font-family="Atkinson Hyperlegible Next, Atkinson Hyperlegible, sans-serif" font-size="19" fill="#1E1813" text-anchor="middle"><text x="131" y="312">1. Your sheet lifts</text><text x="417" y="312">2. Folds in half</text><text x="689" y="312">3. Folds again</text><text x="975" y="312">4. A paper bird</text><text x="1270" y="312">5. Off it goes</text></g></svg>

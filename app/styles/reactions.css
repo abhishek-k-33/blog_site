@@ -1,0 +1,184 @@
+/* Claps, saving, following, comments and reports: design/DESIGN.md, parts 6 and 10. */
+
+/* A saved post: its fold is amber in every state */
+.sheet.saved,
+.reading:has(.act-save.on) .article {
+  border-image-source: var(--i-saved);
+}
+a.sheet.saved:hover {
+  border-image-source: var(--i-saved-lift);
+}
+
+/* Beside the post */
+.act {
+  min-width: 44px;
+  text-align: left;
+}
+.act.on .icon {
+  fill: var(--amber);
+}
+.act-mine {
+  display: block;
+  margin-top: 5px;
+  font-size: var(--t1);
+  font-weight: 400;
+  color: var(--muted);
+}
+.act-said {
+  max-width: 24em;
+  font-size: var(--t1);
+  overflow-wrap: break-word;
+}
+.act-report > :is(button, a),
+.said-do > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: var(--t1);
+  color: var(--muted);
+}
+.act-report > :is(button, a):hover,
+.said-do > :is(button, a):hover,
+a.act:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.follow {
+  min-width: 0;
+}
+.mine .follow .btn {
+  min-width: 104px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The two paws part, meet and turn amber. */
+  .clapping .paw-left {
+    animation: paw-left 0.22s ease-in-out;
+  }
+  .clapping .paw-right {
+    animation: paw-right 0.22s ease-in-out;
+  }
+  /* The big fold for a moment, like a second drawn frame. */
+  .reading:has(.act-save.fresh) .article {
+    animation: fold 0.09s steps(1);
+  }
+  .act:active .icon,
+  .said-do > button:active {
+    translate: 0 2px;
+  }
+}
+@keyframes paw-left {
+  45% {
+    translate: -2px;
+  }
+}
+@keyframes paw-right {
+  45% {
+    translate: 2px;
+  }
+}
+@keyframes fold {
+  from,
+  to {
+    border-image-source: var(--i-saved-lift);
+  }
+}
+
+/* "Following", at the right of the tags */
+.tab-end {
+  margin-left: auto;
+}
+
+/* The form for a comment */
+textarea.input {
+  min-height: 96px;
+  padding: 13px 16px;
+  resize: none;
+  field-sizing: content;
+  max-height: 320px;
+}
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.comment-form label {
+  font-weight: 600;
+}
+.comment-form .pair {
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.comment-room {
+  font-size: var(--t1);
+}
+.comment-problem {
+  font-weight: 600;
+  color: var(--error);
+}
+.comment-problem:empty {
+  display: none;
+}
+.talk > .comment-form,
+.comment-top {
+  margin-bottom: 32px;
+}
+.said .comment-form {
+  margin-top: 12px;
+}
+
+/* Under a comment */
+.said-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-bottom: -12px;
+}
+.said-hidden {
+  margin-left: 8px;
+  font-size: var(--t1);
+  font-weight: 600;
+}
+
+/* Report: the same box as before deleting, without Mero */
+.report-box {
+  padding: 12px 0;
+}
+.report-box legend {
+  margin-bottom: 4px;
+}
+.check {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.check input {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border: 0 solid transparent;
+  border-image: var(--i-field) 18 fill / 10px;
+  cursor: pointer;
+}
+.check input:checked {
+  border-image-source: none;
+  background: var(--i-tick) center / 28px no-repeat;
+}
+
+@media (max-width: 1219px) {
+  .act-said {
+    max-width: 16em;
+  }
+}
+@media (max-width: 600px) {
+  .act-report {
+    flex-basis: 100%;
+    margin-top: -8px;
+    text-align: right;
+  }
+}

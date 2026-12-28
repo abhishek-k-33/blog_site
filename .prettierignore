@@ -1,0 +1,12 @@
+# Hand-written docs, approved design files and the database folder keep their own style.
+*.md
+design/
+supabase/
+.agents/
+.next/
+.screens/
+node_modules/
+pnpm-lock.yaml
+next-env.d.ts
+# Made by scripts/shapes.mjs
+app/styles/shapes.css

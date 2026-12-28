@@ -1,0 +1,167 @@
+/* Settings, and later the admin tab: design/DESIGN.md, parts 6 and 7. */
+
+.office {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+  margin-block: 32px 48px;
+}
+.office h1 {
+  margin-bottom: 16px;
+}
+.office h2 {
+  margin-bottom: 16px;
+  font-size: var(--t4);
+}
+.office section {
+  scroll-margin-top: 16px;
+}
+.side {
+  min-width: 0;
+}
+.side a {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: max-content;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.side a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+.side a[aria-current] {
+  background: var(--i-marker) 0 calc(100% - 4px) / 100% 9px no-repeat;
+  font-weight: 600;
+  text-decoration: none;
+}
+.stack {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+.panel {
+  padding: 32px 40px 40px;
+  overflow-wrap: anywhere;
+}
+.panel form > .pair {
+  margin-top: 16px;
+}
+.lines {
+  display: grid;
+  gap: 24px;
+  max-width: 520px;
+}
+.lines .link {
+  font-size: var(--t2);
+}
+.part {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 2px solid var(--rule);
+}
+.part h3 {
+  font: 600 var(--t2) / 1.55 var(--font-body);
+  letter-spacing: 0;
+}
+.rows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: center;
+  min-height: 56px;
+  padding: 6px 0;
+  border-top: 2px solid var(--rule);
+}
+.rows > li:first-child {
+  border-top: 0;
+}
+.rows b {
+  font-weight: 600;
+}
+.row-form {
+  grid-column: 1 / -1;
+  padding: 12px 0 20px;
+}
+
+/* A tick box with a few words under it, at the same left edge as its name */
+.check-more {
+  display: grid;
+  gap: 8px;
+  max-width: 40em;
+  padding-left: 40px;
+  font-size: var(--t1);
+  color: var(--muted);
+}
+
+/* The box before an account is deleted has more to say than the others, so it scrolls. */
+.goes {
+  margin-top: 8px;
+  padding-left: 1.2em;
+  list-style: "\2013\00a0\00a0";
+}
+.ask-box:has(.goes, form) {
+  max-height: 100dvh;
+  overflow-y: auto;
+}
+
+@media (min-width: 1001px) {
+  .side {
+    position: sticky;
+    top: 32px;
+  }
+}
+@media (max-width: 1000px) {
+  .office {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .side nav {
+    display: flex;
+    gap: 24px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+@media (max-width: 600px) {
+  .office {
+    margin-top: 24px;
+  }
+  .side nav {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  .panel {
+    padding: 24px 24px 40px;
+  }
+  /* A smaller Mero, so that both buttons fit on most phones. */
+  .ask-box:has(.goes) {
+    padding-top: 104px;
+  }
+  .ask-box:has(.goes) > img {
+    top: 16px;
+    width: 148px;
+  }
+}
+
+/* About and Privacy: one sheet of words */
+.plain-page {
+  max-width: 760px;
+  margin: 32px auto 48px;
+  padding: 56px 72px 72px;
+  overflow-wrap: break-word;
+}
+.plain-page h1 {
+  margin-bottom: 24px;
+  font-size: var(--t6);
+}
+@media (max-width: 600px) {
+  .plain-page {
+    margin-block: 24px;
+    padding: 28px 24px 56px;
+  }
+}
