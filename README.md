@@ -2,7 +2,7 @@
 
 A small blog site. Anyone can read. People with an account can write one line or a whole page.
 
-This branch is version 2, a full rebuild. The old site is on `main` and stays online until v2 is ready. What is planned and what is done: [PLAN.md](PLAN.md). How it looks and why: [design/DESIGN.md](design/DESIGN.md).
+This is version 2, a full rebuild. The first version is in the history, before v2 was merged into `main`. What is planned and what is done: [PLAN.md](PLAN.md). How it looks and why: [design/DESIGN.md](design/DESIGN.md).
 
 ## What works now
 
@@ -20,8 +20,6 @@ This branch is version 2, a full rebuild. The old site is on `main` and stays on
 - Light and dark theme
 - Settings: change your name, username, email and password, make your profile private, download your data, or delete your account
 - For the owner only: an admin tab behind two-step login, to hide and show posts and comments, read reports, pause accounts, link old posts to accounts, look after tags, and switch sign-ups, comments and a notice on and off
-
-Next: the move of the old posts, and the launch.
 
 ## Run it on your computer
 

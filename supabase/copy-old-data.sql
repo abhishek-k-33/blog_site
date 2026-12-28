@@ -1,5 +1,5 @@
 -- ############################################################################
--- #  DRAFT. DO NOT RUN YET.                                                  #
+-- #  FOR LAUNCH DAY ONLY.                                                   #
 -- #  This belongs to milestone M9, after a backup, a rehearsal on a copy of  #
 -- #  the database, and the owner's OK.                                       #
 -- ############################################################################
@@ -31,6 +31,7 @@ begin
 end;
 $$;
 
+drop table if exists pg_temp.copy_report;
 create temp table copy_report (line serial, item text, amount bigint, detail text) on commit preserve rows;
 
 -- Old ids are plain text and may be anything.
@@ -322,5 +323,5 @@ select 'Old claps on responses, not copied', coalesce(sum(claps), 0) from all_re
 
 commit;
 
+-- Last, so that every tool shows it.
 select item, amount, detail from copy_report order by line;
-drop table copy_report;
