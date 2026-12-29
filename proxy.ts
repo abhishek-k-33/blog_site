@@ -3,7 +3,7 @@ import { hasAdminAccount } from "@/lib/admin/is-admin";
 import { supabaseConfig } from "@/lib/config";
 import { contentSecurityPolicy } from "@/lib/csp";
 import { firstPart, isPage } from "@/lib/pages";
-import { pickOrigin } from "@/lib/site-origin";
+import { askedOrigin, betterOrigin, pickOrigin } from "@/lib/site-origin";
 import { isSessionCookie, newClient } from "@/lib/supabase/client";
 
 /**
@@ -14,7 +14,14 @@ import { isSessionCookie, newClient } from "@/lib/supabase/client";
  */
 export async function proxy(request: NextRequest) {
   const config = supabaseConfig();
-  const { pathname, searchParams } = request.nextUrl;
+  const { pathname, search, searchParams } = request.nextUrl;
+  const asked = askedOrigin(request.headers);
+
+  // Only visits: a page that is already open at the other address can still save.
+  const better = betterOrigin(asked, process.env);
+  if (better && ["GET", "HEAD"].includes(request.method)) {
+    return NextResponse.redirect(`${better}${pathname}${search}`, 307);
+  }
 
   // When Supabase does not know our callback address it sends people to the home page
   // instead, with the login code still attached. Pass it on, so the link works anyway.
@@ -27,9 +34,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url, 303);
   }
 
-  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0] ?? "http";
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "localhost";
-  const https = pickOrigin(host, proto, process.env).startsWith("https:");
+  const https = pickOrigin(asked, process.env).startsWith("https:");
 
   const csp = contentSecurityPolicy({
     nonce: Buffer.from(crypto.randomUUID()).toString("base64"),

@@ -19,7 +19,7 @@ const say = (status: number, message: string) =>
  * is read before the first byte is sent, so a problem can never end in half a file.
  */
 export async function POST(request: Request) {
-  if (!(await fromOurPage(request))) return say(403, "Not allowed");
+  if (!fromOurPage(request)) return say(403, "Not allowed");
   const supabase = await supabaseForRequest();
   const viewer = await getViewer();
   if (!supabase || !viewer) return say(401, "You are signed out. Sign in again, then try once more.");
