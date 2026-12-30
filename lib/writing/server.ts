@@ -1,6 +1,6 @@
 import "server-only";
 import { getViewer, type Viewer } from "../auth/viewer";
-import { siteOrigin } from "../site-origin";
+import { askedOrigin } from "../site-origin";
 import { supabaseForRequest, type Client } from "../supabase/client";
 import type { Problem } from "./autosave";
 
@@ -11,8 +11,13 @@ import type { Problem } from "./autosave";
  * the checks Next.js makes for actions are made here.
  */
 
-/** Browsers always send Origin with a POST, and no page can change it. */
-export const fromOurPage = async (request: Request) => request.headers.get("origin") === (await siteOrigin());
+/**
+ * Browsers always send Origin with a POST, and no page can change it. It is compared with the
+ * address that was asked, as Next.js does for actions, and not with the address in our settings:
+ * when that one was wrong, nobody could save.
+ */
+export const fromOurPage = (request: Request) =>
+  request.headers.get("origin") === askedOrigin(request.headers);
 
 /** Reads at most `limit` bytes. Null when there are more, whatever Content-Length says. */
 export async function readBytes(request: Request, limit: number): Promise<Uint8Array | null> {
@@ -64,7 +69,7 @@ export async function writerOf(
   request: Request,
   expected: string | null,
 ): Promise<{ writer: Writer } | { refused: Response }> {
-  if (!(await fromOurPage(request))) return { refused: refuse(403) };
+  if (!fromOurPage(request)) return { refused: refuse(403) };
   const supabase = await supabaseForRequest();
   const viewer = await getViewer();
   const say = (problem: Problem) => ({ refused: Response.json(problem) });

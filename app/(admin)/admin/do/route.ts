@@ -12,7 +12,7 @@ export const maxDuration = 300;
  * For everybody but the admin, this address does not exist (see also proxy.ts).
  */
 export async function POST(request: Request) {
-  const admin = (await fromOurPage(request)) && (await getAdmin());
+  const admin = fromOurPage(request) && (await getAdmin());
   if (!admin) notFound();
   const answer = await runAction(admin, await readJson(request, 100_000));
   if (!answer) notFound();

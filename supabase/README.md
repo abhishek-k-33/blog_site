@@ -119,7 +119,7 @@ Only the owner does this, and only when we get there.
 
 The live site is what is on `main`. Until step 4 visitors notice nothing.
 
-1. Vercel, Environment Variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are there for **Production**, with the values that Preview uses. A site that is already online keeps the values it was built with, so this changes nothing yet.
+1. Vercel, Environment Variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are there for **Production**, with the values that Preview uses. `SITE_URL` is there for Production too, with the main address (`https://...`, no path). A site that is already online keeps the values it was built with, so this changes nothing yet.
 2. A fresh backup: `bash supabase/backup.sh`.
 3. Run `copy-old-data.sql` once, and read its report. Compare the number of posts. Open the posts on the preview.
 4. When the owner says yes: merge `v2` into `main`. Vercel builds it and puts it on the live address.
